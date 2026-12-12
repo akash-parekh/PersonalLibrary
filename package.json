@@ -13,9 +13,12 @@
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
 		"typecheck": "tsc -b",
-		"preview": "vite preview"
+		"preview": "vite preview",
+		"quality-check": "pnpm check && pnpm lint && pnpm typecheck && pnpm build"
 	},
 	"dependencies": {
+		"@fontsource-variable/inter": "^5.3.1",
+		"@fontsource-variable/playfair-display": "^5.3.1",
 		"lucide-react": "^1.89.0",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",

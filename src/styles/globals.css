@@ -1,0 +1,126 @@
+/* Box model */
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+/* Document */
+html {
+	font-family: var(--font-sans);
+	font-size: 100%;
+	font-weight: var(--font-normal);
+	line-height: var(--leading-normal);
+}
+
+body {
+	margin: 0;
+	background-color: var(--color-canvas);
+	color: var(--color-text);
+}
+
+#root {
+	min-height: 100dvh;
+}
+
+/* Typography */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+	margin: 0;
+}
+
+h1,
+h2,
+h3 {
+	font-family: var(--font-serif);
+	font-weight: var(--font-semibold);
+	line-height: var(--leading-tight);
+}
+
+h1 {
+	font-size: var(--text-4xl);
+}
+
+h2 {
+	font-size: var(--text-3xl);
+}
+
+h3 {
+	font-size: var(--text-2xl);
+}
+
+h4,
+h5,
+h6 {
+	font-weight: var(--font-semibold);
+	line-height: var(--leading-snug);
+}
+
+h4 {
+	font-size: var(--text-xl);
+}
+
+h5 {
+	font-size: var(--text-lg);
+}
+
+h6 {
+	font-size: var(--text-base);
+}
+
+/* Links */
+a {
+	color: var(--color-accent);
+	text-underline-offset: 0.2em;
+}
+
+/* Media */
+img,
+picture,
+video,
+canvas {
+	display: block;
+	max-width: 100%;
+}
+
+img,
+video {
+	height: auto;
+}
+
+/* Form controls */
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+
+button:not(:disabled) {
+	cursor: pointer;
+}
+
+/* Accessibility */
+:focus-visible {
+	outline: 2px solid var(--color-accent);
+	outline-offset: 3px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--duration-fast: 0ms;
+		--duration-normal: 0ms;
+		--duration-slow: 0ms;
+	}
+
+	html {
+		scroll-behavior: auto;
+	}
+}

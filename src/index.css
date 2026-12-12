@@ -1,15 +1,5 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/playfair-display";
+
 @import "./styles/tokens.css";
-
-*,
-*::before,
-*::after {
-	box-sizing: border-box;
-}
-
-body {
-	margin: 0;
-}
-
-#root {
-	min-height: 100dvh;
-}
+@import "./styles/globals.css";
