@@ -1,0 +1,79 @@
+.navigation {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	align-items: strech;
+
+	width: 100%;
+	min-height: var(--bottom-nav-height);
+}
+
+.navLink {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-1);
+
+	min-width: 0;
+	min-height: var(--touch-target-min);
+	padding: var(--space-1);
+
+	color: var(--color-text-secondary);
+	text-decoration: none;
+	border-radius: var(--radius-md);
+
+	transition: color var(--duration-fast) var(--ease-default);
+}
+
+.iconContainer {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+
+	width: 3rem;
+	height: 2rem;
+
+	border-radius: var(--radius-full);
+
+	transition: background-color var(--duration-fast) var(--ease-default);
+}
+
+.iconContainer svg {
+	width: var(--icon-lg);
+	height: var(--icon-lg);
+	flex-shrink: 0;
+}
+
+.label {
+	font-size: var(--text-xs);
+	font-weight: var(--font-medium);
+	line-height: var(--leading-tight);
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.navLink[aria-current="page"] {
+	color: var(--color-accent);
+}
+
+.navLink[aria-current="page"] .iconContainer {
+	background-color: var(--color-accent-subtle);
+}
+
+.navLink[aria-current="page"] .label {
+	font-weight: var(--font-semibold);
+}
+
+.navLink:focus-visible {
+	outline-offset: -2px;
+}
+
+@media (hover: hover) {
+	.navLink:hover {
+		color: var(--color-accent);
+	}
+
+	.navLink:hover .iconContainer {
+		background-color: var(--color-accent-subtle);
+	}
+}
