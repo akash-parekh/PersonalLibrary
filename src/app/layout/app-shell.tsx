@@ -1,12 +1,12 @@
 import { Outlet } from "react-router";
+import DesktopSidebar from "@/app/navigation/desktop-sidebar";
 import styles from "./app-shell.module.css";
 
 export function AppShell() {
 	return (
 		<div className={styles.shell}>
 			<aside className={styles.sidebar}>
-				<p>Folio</p>
-				<p>Desktop navigation</p>
+				<DesktopSidebar />
 			</aside>
 
 			<main id="main-content" className={styles.main}>

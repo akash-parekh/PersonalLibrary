@@ -1,0 +1,46 @@
+.switcher {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--space-1);
+	padding: var(--space-1);
+
+	border: var(--border-width-default) solid var(--color-border);
+	border-radius: var(--radius-md);
+}
+
+.option {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+
+	min-height: var(--touch-target-min);
+	padding: var(--space-2);
+
+	color: var(--color-text-secondary);
+	background-color: transparent;
+	border: 0;
+	border-radius: var(--radius-sm);
+
+	transition:
+		background-color var(--duration-fast) var(--ease-deafault),
+		color var(--duration-fast) var(--ease-default);
+}
+
+.option svg {
+	width: var(--icon-md);
+	height: var(--icon-md);
+}
+
+.option:hover {
+	background-color: var(--color-accent-subtle);
+	color: var(--color-accent);
+}
+
+.option:focus-visible {
+	outline-offset: -2px;
+}
+
+.option[aria-pressed="true"] {
+	background-color: var(--color-accent-subtle);
+	color: var(--color-accent);
+}
