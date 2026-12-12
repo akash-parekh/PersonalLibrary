@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
 import App from "@/App";
 import { ThemeProvider } from "@/app/theme/theme-provider";
 
@@ -14,7 +15,9 @@ if (!rootElement) {
 createRoot(rootElement).render(
 	<StrictMode>
 		<ThemeProvider>
-			<App />
+			<BrowserRouter>
+				<App />
+			</BrowserRouter>
 		</ThemeProvider>
 	</StrictMode>,
 );

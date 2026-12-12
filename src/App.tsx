@@ -1,7 +1,9 @@
+import { AppRoutes } from "@/app/router/app-router";
+
 function App() {
 	return (
 		<main>
-			<h1>Folio - My Personal Library</h1>
+			<AppRoutes />
 		</main>
 	);
 }
