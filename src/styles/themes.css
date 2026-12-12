@@ -1,0 +1,38 @@
+:root {
+	color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+	color-scheme: dark;
+
+	--color-canvas: #111715;
+	--color-surface: #1a231f;
+	--color-text: #edf4ef;
+	--color-text-secondary: #afbdb4;
+	--color-accent: #8fd1ae;
+	--color-on-accent: #111715;
+	--color-border: #34483b;
+
+	--shadow-sm: 0 1px 2px rgb(0 0 0 / 15%);
+	--shadow-md: 0 2px 8px rgb(0 0 0 / 20%);
+	--shadow-lg: 0 8px 24px rgb(0 0 0 / 30%);
+}
+
+/* System preference fallback before explicit initialization */
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		color-scheme: dark;
+
+		--color-scheme: #111715;
+		--color-surface: #1a231f;
+		--color-text: #edf4ef;
+		--color-text-secondary: #afbdb4;
+		--color-accent: #8fd1ae;
+		--color-on-accent: #111715;
+		--color-border: #34483b;
+
+		--shadow-sm: 0 1px 2px rgb(0 0 0 / 15%);
+		--shadow-md: 0 2px 8px rgb(0 0 0 / 20%);
+		--shadow-lg: 0 8px 24px rgb(0 0 0 / 30%);
+	}
+}
