@@ -1,11 +1,7 @@
-import { AppRoutes } from "@/app/router/app-router";
+import { AppRoutes } from "@/app/router/app-routes";
 
 function App() {
-	return (
-		<main>
-			<AppRoutes />
-		</main>
-	);
+	return <AppRoutes />;
 }
 
 export default App;
