@@ -118,3 +118,6 @@ android/keystore.properties
 # ==================================================
 # End of Git exclusions
 # ==================================================
+
+*storybook.log
+storybook-static

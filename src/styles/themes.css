@@ -24,7 +24,7 @@
 	:root:not([data-theme]) {
 		color-scheme: dark;
 
-		--color-scheme: #111715;
+		--color-canvas: #111715;
 		--color-surface: #1a231f;
 		--color-text: #edf4ef;
 		--color-text-secondary: #afbdb4;
