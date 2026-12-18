@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+	<meta name="description" content="Your personal library." />
+	<title>Folio</title>
+	<script>
+		try {
+			const theme = localStorage.getItem("folio-theme");
+
+			const prefersDark = window.matchMedia(
+				"(prefers-color-scheme: dark)"
+			).matches;
+
+			document.documentElement.dataset.theme =
+				theme === "light" || theme === "dark" ?
+				theme :
+				prefersDark ?
+				"dark" :
+				"light";
+		} catch {
+			// CSS handles the system prefernce fallback.
+		}
+
+	</script>
+  <script type="module" crossorigin src="/PersonalLibrary/assets/index-DYvlh9_F.js"></script>
+  <link rel="stylesheet" crossorigin href="/PersonalLibrary/assets/index-CdK7wWQ8.css">
+</head>
+
+<body>
+	<div id="root"></div>
+</body>
+
+</html>
