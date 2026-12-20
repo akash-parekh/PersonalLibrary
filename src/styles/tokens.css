@@ -1,13 +1,42 @@
 :root {
 	/* colors */
-	--color-canvas: #f5f7f6;
+	--color-canvas: #fcfbf8;
+	--color-navigation: #eff3eb;
+	/* Fixed contrast pair over the sidebar illustration in both themes. */
+	--color-forest: #0b352c;
+	--color-forest-hover: #16483b;
+	--color-on-forest: #f5f6ef;
 	--color-surface: #ffffff;
-	--color-text: #17211c;
-	--color-text-secondary: #536259;
-	--color-accent: #27654b;
+	--color-text: #17261e;
+	--color-text-secondary: #54635b;
+	--color-accent: #165642;
 	--color-on-accent: #ffffff;
-	--color-border: #d9e2dc;
-	--color-accent-subtle: #e5efe9;
+	--color-border: #dce2da;
+	--color-control-border: #697b70;
+	--color-accent-subtle: #e1eee5;
+	--color-danger: #b42318;
+	--color-on-danger: #ffffff;
+
+	/* Semantic status and interaction */
+	--color-focus-ring: var(--color-accent);
+	--color-error-text: #b42318;
+	--color-error-border: #b42318;
+	--color-error-surface: #fdf1ef;
+	--color-danger-hover: #8f1c13;
+	--color-warning-text: #7a4d00;
+	--color-warning-border: #b7791f;
+	--color-warning-surface: #fff4e0;
+	--color-success-text: #1e6b45;
+	--color-success-border: #2f855a;
+	--color-success-surface: #e6f4ec;
+	--color-inverse-surface: #17261e;
+	--color-inverse-text: #ffffff;
+	--color-scrim: rgb(8 14 16 / 55%);
+
+	/* Disabled states: readable without opacity */
+	--color-disabled-surface: #e9eeeb;
+	--color-disabled-text: #59675f;
+	--color-disabled-border: #74847b;
 
 	/* spacing */
 	--space-1: 0.25rem;
@@ -22,6 +51,7 @@
 	/* Border radius */
 	--radius-sm: 0.25rem;
 	--radius-md: 0.5rem;
+	--radius-control: 0.625rem;
 	--radius-lg: 0.75rem;
 	--radius-xl: 1rem;
 	--radius-full: 9999px;
@@ -38,12 +68,17 @@
 
 	/* Layout */
 	--sidebar-width: 15rem;
+	--sidebar-rail-width: 5rem;
 	--bottom-nav-height: 4rem;
-	--touch-target-min: 44px;
+	--touch-target-min: 48px;
+	--action-gap: var(--space-3);
+	--section-gap: clamp(var(--space-5), 3vw, var(--space-6));
+	--gallery-gap: clamp(var(--space-4), 2vw, var(--space-5));
+	--insights-width: 17rem;
 	--cover-aspect-ratio: 2 / 3;
 
 	/* Elevation */
-	--shadow-sm: 0 1px 2px rgb(0 0 0 / 5%);
+	--shadow-sm: 0 2px 6px rgb(23 38 30 / 6%);
 	--shadow-md: 0 2px 8px rgb(0 0 0 / 8%);
 	--shadow-lg: 0 8px 24px rgb(0 0 0 / 12%);
 
@@ -66,6 +101,7 @@
 	--text-2xl: 1.5rem;
 	--text-3xl: 1.875rem;
 	--text-4xl: 2.25rem;
+	--text-display: 2.5rem;
 	--text-5xl: 3rem;
 
 	/* Font weights */
@@ -78,6 +114,8 @@
 	--leading-tight: 1.2;
 	--leading-snug: 1.375;
 	--leading-normal: 1.5;
+	--leading-heading: 1.4;
+	--leading-control: 1.4;
 	--leading-relaxed: 1.625;
 
 	/* Letter spacing */

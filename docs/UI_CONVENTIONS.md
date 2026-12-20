@@ -11,11 +11,11 @@ Retain React, TypeScript, Vite, React Compiler, React Router (BrowserRouter), CS
 
 Use three levels:
 
-| Level | Responsibility | Examples |
-|---|---|---|
-| Shared UI primitives | Generic presentation and native interaction | Button, IconButton, Input, Badge |
-| Feature components | Domain-specific presentation and behaviour | BookCard, BookGallery, LibraryFilters |
-| Pages | Compose components and coordinate route-level behaviour | Home, Library, Discover, Wishlist, Settings |
+| Level                | Responsibility                                          | Examples                                    |
+| -------------------- | ------------------------------------------------------- | ------------------------------------------- |
+| Shared UI primitives | Generic presentation and native interaction             | Button, IconButton, Input, Badge            |
+| Feature components   | Domain-specific presentation and behaviour              | BookCard, BookGallery, LibraryFilters       |
+| Pages                | Compose components and coordinate route-level behaviour | Home, Library, Discover, Wishlist, Settings |
 
 Pages may consume feature components and shared primitives. Feature components may consume shared primitives. Shared primitives must not depend on pages or book-specific features. Keep business rules outside generic UI.
 
@@ -53,18 +53,18 @@ Do not create empty speculative directories. Keep tests and component-specific t
 
 ## 3. Naming and exports
 
-| Item | Convention | Example |
-|---|---|---|
-| Component, directory and component file | PascalCase | BookCard/BookCard.tsx |
-| Component stylesheet | Component.module.css | BookCard.module.css |
-| CSS class | camelCase | coverImage |
-| Props type | ComponentProps | BookCardProps |
-| Hook | camelCase with use prefix | useLibraryFilters |
-| Callback prop | on prefix | onBookSelect |
-| Local event handler | handle prefix | handleBookSelect |
-| Test | Component.test.tsx | Button.test.tsx |
-| Story | Component.stories.tsx | Button.stories.tsx |
-| Feature directory | kebab-case | import-export |
+| Item                                    | Convention                | Example               |
+| --------------------------------------- | ------------------------- | --------------------- |
+| Component, directory and component file | PascalCase                | BookCard/BookCard.tsx |
+| Component stylesheet                    | Component.module.css      | BookCard.module.css   |
+| CSS class                               | camelCase                 | coverImage            |
+| Props type                              | ComponentProps            | BookCardProps         |
+| Hook                                    | camelCase with use prefix | useLibraryFilters     |
+| Callback prop                           | on prefix                 | onBookSelect          |
+| Local event handler                     | handle prefix             | handleBookSelect      |
+| Test                                    | Component.test.tsx        | Button.test.tsx       |
+| Story                                   | Component.stories.tsx     | Button.stories.tsx    |
+| Feature directory                       | kebab-case                | import-export         |
 
 Use named exports and explicit prop types. Use the existing @/ alias for cross-directory imports and relative imports for co-located files. Follow current Biome formatting and React-specific ESLint rules (ADR-014); use the consolidated pnpm quality-check gate (ADR-015).
 
@@ -79,15 +79,15 @@ Use named exports and explicit prop types. Use the existing @/ alias for cross-d
 
 ### Shared prop vocabulary
 
-| Prop | Meaning |
-|---|---|
-| variant | Visual purpose or emphasis |
-| size | sm, md, lg when needed |
-| disabled | Prevent interaction using native semantics when available |
+| Prop      | Meaning                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| variant   | Visual purpose or emphasis                                                                        |
+| size      | sm, md, lg when needed                                                                            |
+| disabled  | Prevent interaction using native semantics when available                                         |
 | isLoading | Pending operation, where relevant; communicate state accessibly and prevent duplicate submissions |
-| className | External layout customisation |
-| children | Composable content |
-| aria-* | Appropriate native accessibility attributes |
+| className | External layout customisation                                                                     |
+| children  | Composable content                                                                                |
+| aria-*    | Appropriate native accessibility attributes                                                       |
 
 Not every component needs every prop. Preserve accessible names during loading. Use native links for navigation rather than treating all links as buttons.
 
@@ -124,20 +124,70 @@ Use custom React components, native TypeScript variant handling and existing CSS
 
 ## 9. Implementation sequence
 
-| Task | Scope |
-|---|---|
+| Task   | Scope                                                                    |
+| ------ | ------------------------------------------------------------------------ |
 | C.01.2 | Storybook setup and compatibility checks; Button, IconButton and stories |
-| C.01.3 | Input, Textarea, Select, SearchInput, FormField as required |
-| C.01.4 | Badge, OwnershipBadge, ReadingStatusBadge |
-| C.05.1 | PageHeader, EmptyState |
-| C.05.2 | BookCover, CoverPlaceholder |
-| C.02.1 | BookCard, BookGallery; also contributes to C.01 |
-| C.02.2 | BookList, FilterBar, SortControl |
+| C.01.3 | Input, Textarea, Select, SearchInput, FormField as required              |
+| C.01.4 | Badge, OwnershipBadge, ReadingStatusBadge                                |
+| C.05.1 | PageHeader, EmptyState                                                   |
+| C.05.2 | BookCover, CoverPlaceholder                                              |
+| C.02.1 | BookCard, BookGallery; also contributes to C.01                          |
+| C.02.2 | BookList, FilterBar, SortControl                                         |
 
 Then follow the remaining canonical prototype mapping: C.03.1, C.03.2, EXT.01, C.03.3, C.04.1, C.04.2, C.06.1 and D.01–D.03. Loading/error/offline states and D.04–D.06 remain required beyond that mapping.
 
 ## 10. Verification and change control
 
+2026-12-17 design reconciliation: ADR-023 accepts practical implementation deviations from static Figma compositions. Use neutral Secondary/badge text, the reconciled Soft palette, regular-weight serif hierarchy, and the shared 10px control radius. Medium buttons and action links use 12px/20px padding and 1.4 line height. Galleries use their own named inline-size container and rem thresholds so enlarged text reduces column count; only Library opts into six wide-screen columns. Keep accessible native controls, optional unknown metadata and session/service availability notices. See ADR-023 and the Figma reconciliation report for the accepted scope and verification limits.
+
 Before each implementation task, consult the latest Global Checklist and inspect the relevant repository files and Figma specification when available. Prefer preserving working behaviour over restructuring. Run the existing quality gate and meaningful component/interaction checks; record actual results and limitations. Design approval does not establish runtime accessibility or feature verification. Update the progress report using canonical task IDs; close a parent task only after its full acceptance criteria are met.
 
 C.01.1 approval is documented here. No application code, tests, repository commits or deployment were performed as part of this documentation task. Storybook setup and its local commit were subsequently confirmed by the owner. Button token/variant reconciliation remains pending under C.01.2.
+
+## 11. Figma design-review updates (2026-12-20)
+
+See ADR-025 for the accessibility supersession of ADR-023 and
+`docs/reviews/FIGMA_DESIGN_REVIEW.md` for findings B1–B6, M1–M12, m1–m9 and
+P1–P6.
+
+### Semantic tokens and component states
+
+- Colours live in `src/styles/tokens.css` (light) and `src/styles/themes.css`
+  (explicit dark and system-dark fallback). Components consume CSS custom
+  properties only; no raw hex values in component modules.
+- Interaction colours are separate: `--color-focus-ring` for focus-visible
+  outlines, `--color-error-text/border/surface` for invalid fields and error
+  messages (always paired with an icon and `aria-invalid`), and
+  `--color-danger`/`--color-danger-hover` for destructive actions. Error never
+  reuses the focus treatment, and destructive never reuses primary.
+- Disabled controls use `--color-disabled-surface/text/border` at full opacity
+  (no `opacity` hack), keeping labels readable at contrast ≥ 3:1 and disabled
+  text at ≥ 4.5:1. Loading state keeps its label and sets `aria-busy`.
+- Warning/success surfaces, inverse text, scrim and elevation (`--shadow-sm/md/lg`)
+  are shared across both themes. Badges are non-interactive displays; pickers
+  use a RadioGroup inside Dialog/BottomSheet with selected state.
+
+### Responsive and breakpoint rules
+
+| Range       | Shell and navigation                                                                                                                | Content and overlays                                                                                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| < 600 px    | Single-row bottom navigation (5 items, never wraps; scrolls horizontally at 200% text); main inset ≥ nav height + 16 px + safe area | 1-column fields; book gallery 1 col below 16 rem, 2 cols from 16 rem; Dialog `placement="sheet"` anchors to the bottom and includes safe-area inset                                        |
+| 600–839 px  | Same bottom navigation strip                                                                                                        | Gallery container thresholds add 3 cols at 32 rem and 4 at 48 rem; sheets become centered dialogs above 40 rem; two-column forms                                                           |
+| 840–1199 px | Fixed 80 px compact rail (icon + short label, brand text hidden, selected nav item); bottom navigation hidden                       | 4-column shelves at 48 rem; editors keep sticky bottom save bar above the safe area; Details shows the compact action bar until the 1024 px desktop layout and hides its mobile sticky bar |
+| ≥ 1200 px   | Fixed 240 px sidebar with brand text and selected nav item                                                                          | Desktop toolbar fits search, sort, view toggle and Filters in one row; shelf width capped at 76 rem                                                                                        |
+
+At 200% text, gallery columns fall back to fewer columns using rem container
+queries, and the bottom navigation remains one non-wrapping strip. IME/keyboard
+and Android physical-device checks remain required before shipping.
+
+### Voice and content rules
+
+- Page H1 is a stable destination name (Home, Library, Wishlist, Discover,
+  Settings, Add a book, Edit book, Book details). Poetic or contextual lines
+  may appear as subheads or supporting copy, not as the H1.
+- UI labels are plain action verbs with persistent visible field labels.
+  Do not put prototype instructions, preview controls, "sample" labels, or
+  provider names in default product copy. Provider names appear only in
+  attribution or fallback/unavailable messages.
+- Privacy copy describes what is shared in human terms (only the title/author
+  or ISBN entered), never notes or library data.

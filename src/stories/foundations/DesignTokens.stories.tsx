@@ -6,6 +6,8 @@ import styles from "./DesignTokens.module.css";
 
 const colours = [
 	{ name: "Canvas", token: "--color-canvas" },
+	{ name: "Navigation", token: "--color-navigation" },
+	{ name: "Control border", token: "--color-control-border" },
 	{ name: "Surface", token: "--color-surface" },
 	{ name: "Text", token: "--color-text" },
 	{ name: "Secondary Text", token: "--color-text-secondary" },
@@ -79,7 +81,7 @@ export const Overview = meta.story({
 		<section className={styles.root}>
 			<header className={styles.header}>
 				<h1>Folio Design System</h1>
-				<p>Shared Foundation for the Folio wen and Android applications.</p>
+				<p>Balanced theme for Folio on web and Android.</p>
 			</header>
 
 			<section className={styles.section}>

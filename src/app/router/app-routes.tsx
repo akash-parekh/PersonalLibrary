@@ -1,13 +1,17 @@
+import { lazy } from "react";
 import { Route, Routes } from "react-router";
 import { AppShell } from "@/app/layout/app-shell";
 import NotFoundPage from "@/components/not-found-page";
-import DiscoverPage from "@/features/discover/discovery-page";
-import HomePage from "@/features/home/home-page";
-import BookDetailsPage from "@/features/library/book-details-page";
-import EditBookPage from "@/features/library/edit-book-page";
-import LibraryPage from "@/features/library/library-page";
-import Settingspage from "@/features/settings/settings-page";
-import WishlistPage from "@/features/wishlist/wishlist-page";
+
+const DiscoverPage = lazy(() => import("@/features/discover/discovery-page"));
+const HomePage = lazy(() => import("@/features/home/home-page"));
+const BookDetailsPage = lazy(
+	() => import("@/features/library/book-details-page"),
+);
+const EditBookPage = lazy(() => import("@/features/library/edit-book-page"));
+const LibraryPage = lazy(() => import("@/features/library/library-page"));
+const Settingspage = lazy(() => import("@/features/settings/settings-page"));
+const WishlistPage = lazy(() => import("@/features/wishlist/wishlist-page"));
 
 export function AppRoutes() {
 	return (
@@ -17,6 +21,7 @@ export function AppRoutes() {
 
 				<Route path="/library">
 					<Route index element={<LibraryPage />} />
+					<Route path="new" element={<EditBookPage />} />
 
 					<Route path=":bookId">
 						<Route index element={<BookDetailsPage />} />

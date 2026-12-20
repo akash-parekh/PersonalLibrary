@@ -1,0 +1,19 @@
+{
+	"$schema": "https://supabase.com/schemas/config/v1.json",
+	"project_id": "folio-pages",
+	"auth": {
+		"site_url": "https://akash-parekh.github.io/PersonalLibrary/",
+		"additional_redirect_urls": [
+			"https://akash-parekh.github.io/PersonalLibrary/"
+		],
+		"enable_signup": true,
+		"enable_anonymous_sign_ins": false,
+		"minimum_password_length": 8,
+		"email": {
+			"enabled": true,
+			"enable_confirmations": true,
+			"double_confirm_changes": true,
+			"require_current_password": true
+		}
+	}
+}

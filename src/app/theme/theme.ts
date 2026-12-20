@@ -27,7 +27,14 @@ export function resolveTheme(theme: Theme): ResolvedTheme {
 }
 
 export function applyTheme(theme: ResolvedTheme): void {
-	document.documentElement.dataset.theme = theme;
+	const root = document.documentElement;
+	if (root.dataset.theme === theme) return;
+	// Apply both sides of each contrast pair in the same frame. Hover
+	// transitions resume once the browser has resolved the new palette.
+	root.setAttribute("data-switching-theme", "");
+	root.dataset.theme = theme;
+	void root.offsetWidth;
+	root.removeAttribute("data-switching-theme");
 }
 
 export function storeTheme(theme: Theme): void {

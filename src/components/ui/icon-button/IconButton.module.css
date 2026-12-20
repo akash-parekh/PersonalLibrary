@@ -1,0 +1,20 @@
+.iconButton.iconButton {
+	flex-shrink: 0;
+	padding: 0;
+	aspect-ratio: 1;
+}
+
+.iconButton.sm {
+	inline-size: var(--touch-target-min);
+	block-size: var(--touch-target-min);
+}
+
+.iconButton.md {
+	inline-size: max(var(--touch-target-min), 3rem);
+	block-size: max(var(--touch-target-min), 3rem);
+}
+
+.iconButton.lg {
+	inline-size: max(var(--touch-target-min), 3.5rem);
+	block-size: max(var(--touch-target-min), 3.5rem);
+}

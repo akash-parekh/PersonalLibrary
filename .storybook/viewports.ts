@@ -39,6 +39,11 @@ export const folioViewports = {
 		},
 		type: "tablet",
 	},
+	atBreakpoint: {
+		name: "Breakpoint - 1024px",
+		styles: { width: "1024px", height: "768px" },
+		type: "desktop",
+	},
 	desktop: {
 		name: "Desktop - Standard",
 		styles: {

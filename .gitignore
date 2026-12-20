@@ -9,6 +9,7 @@ node_modules/
 
 # Build output
 dist/
+dist-hosted/
 dist-ssr/
 
 # Vite cache and temporary files
@@ -85,6 +86,7 @@ Desktop.ini
 
 # Supabase (future integration)
 supabase/.temp/
+deploy/pages/supabase/.temp/
 supabase/.branches/
 
 # Android / Capacitor (future integration)

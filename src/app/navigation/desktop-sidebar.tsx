@@ -1,23 +1,23 @@
-import { BookOpen } from "lucide-react";
+import { ChevronRight, Plus, UserRound } from "lucide-react";
 import { Link, NavLink } from "react-router";
 import {
 	primaryNavigationItems,
 	settingsNavigationItem,
 } from "@/app/navigation/navigation-items";
+import { useAuth } from "@/features/auth/auth-context";
 import styles from "./desktop-sidebar.module.css";
+import { FolioBrand } from "./folio-brand";
 import ThemeSwitcher from "./theme-switcher";
 
 const DesktopSidebar = () => {
+	const auth = useAuth();
 	const SettingsIcon = settingsNavigationItem.icon;
 	return (
 		<div className={styles.sidebar}>
-			<Link to="/" className={styles.brand}>
-				<BookOpen className={styles.brandIcon} aria-hidden="true" />
-
-				<div className={styles.brandText}>
-					<span className={styles.brandName}>Folio</span>
-					<span className={styles.brandSubtitle}>My Personal Library</span>
-				</div>
+			<FolioBrand />
+			<Link to="/discover" className={styles.addBook} aria-label="Add book">
+				<Plus aria-hidden="true" />
+				<span>Add book</span>
 			</Link>
 
 			<nav className={styles.navigation} aria-label="Primary navigation">
@@ -36,6 +36,15 @@ const DesktopSidebar = () => {
 					</NavLink>
 				</nav>
 				<ThemeSwitcher />
+			</div>
+			<div className={styles.landscape}>
+				<Link to="/settings" className={styles.account}>
+					<span className={styles.avatar} aria-hidden="true">
+						{auth?.email ? auth.email.slice(0, 1).toUpperCase() : <UserRound />}
+					</span>
+					<span>My account</span>
+					<ChevronRight aria-hidden="true" />
+				</Link>
 			</div>
 		</div>
 	);

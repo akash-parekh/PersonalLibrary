@@ -1,0 +1,187 @@
+.stepper {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.step {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+	padding: var(--space-2) var(--space-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	color: var(--color-text-secondary);
+	font-size: var(--text-xs);
+	overflow-wrap: anywhere;
+}
+
+.step[data-state="current"] {
+	border-color: var(--color-accent);
+	color: var(--color-accent);
+	font-weight: var(--font-semibold);
+}
+
+.step[data-state="complete"] {
+	color: var(--color-text);
+}
+
+.stepNumber {
+	display: inline-grid;
+	flex-shrink: 0;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: var(--radius-full);
+	background-color: var(--color-accent-subtle);
+	color: var(--color-accent);
+	font-size: var(--text-xs);
+	font-weight: var(--font-semibold);
+}
+
+.fileChip {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+	margin: 0;
+	padding: var(--space-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background-color: var(--color-accent-subtle);
+	color: var(--color-text);
+	font-size: var(--text-sm);
+	overflow-wrap: anywhere;
+}
+
+.fileChip svg {
+	flex-shrink: 0;
+	width: var(--icon-md);
+	height: var(--icon-md);
+	color: var(--color-accent);
+}
+
+.mapping {
+	min-width: 0;
+	margin: 0;
+	padding: var(--space-4);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+}
+
+.mapping legend {
+	padding-inline: var(--space-2);
+	font-weight: var(--font-semibold);
+}
+
+.mappingGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+	gap: var(--space-4);
+	min-width: 0;
+}
+
+.mappingGrid label {
+	min-width: 0;
+}
+
+.reviewHeader {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-2);
+}
+
+.issues {
+	margin: 0;
+	padding-inline-start: var(--space-5);
+	color: var(--color-error-text);
+	font-size: var(--text-sm);
+	overflow-wrap: anywhere;
+}
+
+.comparisons {
+	display: grid;
+	gap: var(--space-3);
+	min-width: 0;
+	padding: var(--space-4);
+	border: 1px solid var(--color-error-border);
+	border-radius: var(--radius-md);
+	background-color: var(--color-error-surface);
+}
+
+.comparisons h4,
+.comparisons h5,
+.comparisons h6 {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.comparisonCard {
+	display: grid;
+	gap: var(--space-2);
+	min-width: 0;
+	padding: var(--space-3);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-sm);
+	background-color: var(--color-surface);
+}
+
+.comparisonGrid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.comparisonSide {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.comparisonSide dl {
+	display: grid;
+	gap: var(--space-1);
+	margin: var(--space-2) 0 0;
+}
+
+.comparisonSide dl > div {
+	display: grid;
+	grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr);
+	gap: var(--space-2);
+	font-size: var(--text-sm);
+}
+
+.comparisonSide dt {
+	color: var(--color-text-secondary);
+}
+
+.comparisonSide dd {
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.result {
+	display: grid;
+	gap: var(--space-3);
+	min-width: 0;
+	padding: var(--space-4);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+}
+
+.result h3,
+.result ul {
+	margin: 0;
+}
+
+.result ul {
+	padding-inline-start: var(--space-5);
+}

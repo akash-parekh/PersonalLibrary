@@ -17,15 +17,20 @@ const themeOptions = [
 	},
 	{
 		value: "system",
-		label: "Sysmte Theme",
+		label: "System Theme",
 		icon: Monitor,
 	},
 ] as const;
 
-const ThemeSwitcher = () => {
+const ThemeSwitcher = ({ labels = false }: { labels?: boolean } = {}) => {
 	const { theme, setTheme } = useTheme();
 	return (
-		<div className={styles.switcher} role="group" aria-label="Colour Theme">
+		<div
+			className={styles.switcher}
+			data-labels={labels}
+			role="group"
+			aria-label="Colour Theme"
+		>
 			{themeOptions.map(({ value, label, icon: Icon }) => (
 				<button
 					key={value}
@@ -37,6 +42,7 @@ const ThemeSwitcher = () => {
 					onClick={() => setTheme(value satisfies Theme)}
 				>
 					<Icon aria-hidden="true" />
+					{labels && <span>{label.split(" ")[0]}</span>}
 				</button>
 			))}
 		</div>

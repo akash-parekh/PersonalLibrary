@@ -40,18 +40,20 @@ h3 {
 	font-family: var(--font-serif);
 	font-weight: var(--font-semibold);
 	line-height: var(--leading-tight);
+	letter-spacing: var(--tracking-tight);
 }
 
 h1 {
-	font-size: var(--text-4xl);
+	font-size: clamp(var(--text-3xl), 1.5rem + 2vw, var(--text-display));
+	font-weight: var(--font-bold);
 }
 
 h2 {
-	font-size: var(--text-3xl);
+	font-size: var(--text-xl);
 }
 
 h3 {
-	font-size: var(--text-2xl);
+	font-size: var(--text-lg);
 }
 
 h4,
@@ -108,7 +110,7 @@ button:not(:disabled) {
 
 /* Accessibility */
 :focus-visible {
-	outline: 2px solid var(--color-accent);
+	outline: 2px solid var(--color-focus-ring);
 	outline-offset: 3px;
 }
 

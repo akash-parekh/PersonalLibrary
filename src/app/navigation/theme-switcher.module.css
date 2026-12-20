@@ -1,6 +1,6 @@
 .switcher {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(var(--touch-target-min), 1fr));
 	gap: var(--space-1);
 	padding: var(--space-1);
 
@@ -9,6 +9,7 @@
 }
 
 .option {
+	min-width: var(--touch-target-min);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -22,7 +23,7 @@
 	border-radius: var(--radius-sm);
 
 	transition:
-		background-color var(--duration-fast) var(--ease-deafault),
+		background-color var(--duration-fast) var(--ease-default),
 		color var(--duration-fast) var(--ease-default);
 }
 
@@ -43,4 +44,23 @@
 .option[aria-pressed="true"] {
 	background-color: var(--color-accent-subtle);
 	color: var(--color-accent);
+}
+
+.switcher[data-labels="true"] {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.switcher[data-labels="true"] .option {
+	flex-direction: column;
+	gap: var(--space-1);
+	padding-inline: var(--space-1);
+	font-size: var(--text-sm);
+	overflow-wrap: anywhere;
+}
+@container (max-width: 17rem) {
+	.switcher[data-labels="true"] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.switcher[data-labels="true"] .option {
+		flex-direction: row;
+	}
 }

@@ -1,24 +1,34 @@
 .navigation {
-	display: grid;
-	grid-template-columns: repeat(5, minmax(0, 1fr));
-	align-items: strech;
+	/* One non-wrapping row; at 200% text the strip scrolls horizontally. */
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: stretch;
+	justify-content: safe center;
 
 	width: 100%;
 	min-height: var(--bottom-nav-height);
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scrollbar-width: none;
+}
+
+.navigation::-webkit-scrollbar {
+	display: none;
 }
 
 .navLink {
 	display: flex;
+	flex: 1 0 auto;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
 	gap: var(--space-1);
 
-	min-width: 0;
+	min-width: var(--touch-target-min);
 	min-height: var(--touch-target-min);
 	padding: var(--space-1);
 
-	color: var(--color-text-secondary);
+	color: #dfefe5;
 	text-decoration: none;
 	border-radius: var(--radius-md);
 
@@ -30,7 +40,7 @@
 	align-items: center;
 	justify-content: center;
 
-	width: 3rem;
+	width: min(3rem, 100%);
 	height: 2rem;
 
 	border-radius: var(--radius-full);
@@ -49,15 +59,16 @@
 	font-weight: var(--font-medium);
 	line-height: var(--leading-tight);
 	text-align: center;
-	overflow-wrap: anywhere;
+	white-space: nowrap;
 }
 
 .navLink[aria-current="page"] {
-	color: var(--color-accent);
+	color: #a7edc9;
 }
 
 .navLink[aria-current="page"] .iconContainer {
-	background-color: var(--color-accent-subtle);
+	background-color: #a7edc9;
+	color: var(--color-forest);
 }
 
 .navLink[aria-current="page"] .label {
@@ -70,10 +81,17 @@
 
 @media (hover: hover) {
 	.navLink:hover {
-		color: var(--color-accent);
+		color: #a7edc9;
 	}
 
-	.navLink:hover .iconContainer {
-		background-color: var(--color-accent-subtle);
+	.navLink:not([aria-current]):hover .iconContainer {
+		background-color: #ffffff21;
 	}
+}
+
+.navLink:focus-visible {
+	outline-color: var(--color-on-forest);
+}
+.navLink[aria-current="page"] .iconContainer {
+	box-shadow: 0 2px 10px #061c1833;
 }

@@ -9,7 +9,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-	globalIgnores(["dist"]),
+	globalIgnores(["dist", "dist-hosted", "storybook-static", "android"]),
 	{
 		files: ["**/*.{ts,tsx}"],
 		extends: [
