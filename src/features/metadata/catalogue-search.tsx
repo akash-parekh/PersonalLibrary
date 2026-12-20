@@ -1,0 +1,555 @@
+import { FunctionsHttpError } from "@supabase/supabase-js";
+import { ScanBarcode, Search } from "lucide-react";
+import { type FormEvent, useContext, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { supabase } from "@/backend/supabase";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/features/auth/auth-context";
+import type { BookInput } from "@/features/library/book-model";
+import {
+	emptyBook,
+	normalizeIsbn,
+	validateBook,
+	validIsbn,
+} from "@/features/library/book-model";
+import { BookCover } from "@/features/library/components/library-ui";
+import styles from "@/features/library/components/library-ui.module.css";
+import { LibraryContext } from "@/features/library/library-context";
+import type { Candidate } from "../../../supabase/functions/metadata-lookup/providers";
+import { androidScanner, scanBook } from "./android-scan";
+import css from "./catalogue-search.module.css";
+import { isbnMatch, scanFailure } from "./isbn-scan";
+import {
+	type MetadataField,
+	metadataFields,
+	reviewedMetadata,
+} from "./metadata-review";
+import { MetadataSource } from "./metadata-source";
+export type LookupResult = { results: Candidate[]; warnings: string[] };
+async function searchCatalogue(query: string): Promise<LookupResult> {
+	if (!supabase)
+		throw new Error(
+			"Connect an account to search. Manual entry remains available.",
+		);
+	const { data, error } = await supabase.functions.invoke("metadata-lookup", {
+		body: { query },
+	});
+	if (error) {
+		let message =
+			"Catalogue search is unavailable. Try again or use manual entry.";
+		if (error instanceof FunctionsHttpError) {
+			const body = await error.context.json().catch(() => null);
+			if (typeof body?.error === "string") message = body.error;
+		}
+		throw new Error(message);
+	}
+	if (!Array.isArray(data?.results) || !Array.isArray(data?.warnings))
+		throw new Error("Search could not finish. Try again or use manual entry.");
+	return data;
+}
+const labels: Record<MetadataField, string> = {
+	title: "Title",
+	author: "Author",
+	isbn: "ISBN",
+	totalPages: "Total pages",
+	genre: "Genre",
+	series: "Series",
+};
+export function CatalogueSearch({
+	disabled: externallyDisabled,
+	onSelect,
+	current,
+	refreshing = false,
+	showManualLink = false,
+	initialQuery = "",
+	editingId,
+	lookupPreview,
+}: {
+	disabled: boolean;
+	current: BookInput;
+	refreshing?: boolean;
+	showManualLink?: boolean;
+	initialQuery?: string;
+	editingId?: string;
+	onSelect: (value: BookInput) => boolean;
+	// Story-only injected lookup never invokes a real provider.
+	lookupPreview?: (query: string) => Promise<LookupResult>;
+}) {
+	const auth = useAuth();
+	const disabled = externallyDisabled || (!auth && !lookupPreview);
+	const [query, setQuery] = useState(initialQuery);
+	const [busy, setBusy] = useState(false);
+	const library = useContext(LibraryContext);
+	const [scanning, setScanning] = useState(false);
+	const code = normalizeIsbn(query);
+	const isIsbn = validIsbn(code);
+	const duplicate = isIsbn
+		? isbnMatch(
+				code,
+				library?.books ?? [],
+				library?.collection?.archived ?? [],
+				editingId,
+			)
+		: undefined;
+	const [results, setResults] = useState<Candidate[]>([]);
+	const [searched, setSearched] = useState(false);
+	const [message, setMessage] = useState("");
+	const [selected, setSelected] = useState<Candidate | null>(null);
+	const [useCover, setUseCover] = useState(false);
+	const [fields, setFields] = useState<MetadataField[]>([]);
+	const [retrievedAt, setRetrievedAt] = useState("");
+	const origin = useRef<HTMLButtonElement>(null);
+	const differences = selected
+		? metadataFields.filter((key) => selected[key] !== current[key])
+		: [];
+	const review = useRef<HTMLHeadingElement>(null);
+	const generation = useRef(0);
+	useEffect(
+		() => () => {
+			generation.current++;
+		},
+		[],
+	);
+	async function scan() {
+		if (disabled || busy || scanning) return;
+		const request = ++generation.current;
+		setScanning(true);
+		setMessage("Opening camera…");
+		try {
+			const value = await scanBook();
+			if (request !== generation.current) return;
+			if (!value) {
+				setMessage(
+					"This barcode isn’t a valid book ISBN. Try the 978 or 979 barcode or enter an ISBN manually.",
+				);
+				return;
+			}
+			setQuery(value);
+			setResults([]);
+			setSelected(null);
+			setMessage("Scanned " + value + ".");
+		} catch (error) {
+			if (request === generation.current) setMessage(scanFailure(error));
+		} finally {
+			if (request === generation.current) setScanning(false);
+		}
+	}
+	async function search(event: FormEvent) {
+		event.preventDefault();
+		if (disabled || busy || scanning || duplicate) return;
+		if (!isIsbn && /^(?:[0-9]{9}[0-9X]|[0-9]{13})$/.test(code)) {
+			setMessage("Check the ISBN digits and try again.");
+			return;
+		}
+		const request = ++generation.current;
+		setBusy(true);
+		setSelected(null);
+		setResults([]);
+		setSearched(false);
+		setMessage("Searching catalogue…");
+		try {
+			const data = await (lookupPreview ?? searchCatalogue)(query.trim());
+			if (request !== generation.current) return;
+			setResults(data.results);
+			setSearched(true);
+			setRetrievedAt(new Date().toISOString());
+			setMessage(
+				[
+					...data.warnings,
+					data.results.length
+						? data.results.length === 1
+							? "1 edition found."
+							: data.results.length + " editions found."
+						: "",
+				]
+					.filter(Boolean)
+					.join(" "),
+			);
+		} catch (error) {
+			if (request === generation.current)
+				setMessage(
+					error instanceof Error
+						? error.message
+						: "Search failed. Try again or use manual entry.",
+				);
+		} finally {
+			if (request === generation.current) setBusy(false);
+		}
+	}
+	return (
+		<section
+			className={styles.section}
+			aria-label={refreshing ? "Refresh book metadata" : "Find a book"}
+		>
+			{!auth && !lookupPreview && (
+				<p>Catalogue lookup is unavailable in preview. Use manual entry.</p>
+			)}
+			<form className={css.search} onSubmit={search} aria-busy={busy}>
+				<label className={styles.field}>
+					Search by title, author or ISBN
+					<input
+						name="catalogue-query"
+						placeholder="Title, author or ISBN"
+						className={styles.control}
+						value={query}
+						onChange={(e) => {
+							setQuery(e.target.value);
+							setResults([]);
+							setSearched(false);
+							setSelected(null);
+							setMessage("");
+						}}
+						minLength={2}
+						maxLength={200}
+						required
+						disabled={disabled || busy || scanning}
+					/>
+				</label>
+				<div className={styles.actions}>
+					<Button
+						type="submit"
+						startIcon={<Search aria-hidden="true" />}
+						loading={busy}
+						loadingText="Searching…"
+						disabled={disabled || busy || scanning || !!duplicate}
+					>
+						Search
+					</Button>
+					{showManualLink && (
+						<Link className={css.source} to="/library/new">
+							Add manually
+						</Link>
+					)}
+					{androidScanner && (
+						<Button
+							variant="secondary"
+							startIcon={<ScanBarcode aria-hidden="true" />}
+							disabled={disabled || busy || scanning}
+							onClick={scan}
+						>
+							Scan ISBN
+						</Button>
+					)}
+				</div>
+				{androidScanner && (
+					<p className={styles.muted}>
+						The camera reads the barcode on your device. Choose Search to send
+						the ISBN to the catalogue.
+					</p>
+				)}
+			</form>
+			<p className={css.privacy}>
+				We share only the title and author or ISBN you enter — never your notes
+				or library.
+			</p>
+			{message && <p role="status">{message}</p>}
+			{busy && (
+				<ul className={css.results} aria-hidden="true">
+					{[0, 1].map((index) => (
+						<li className={css.skeletonResult} key={index}>
+							<span className={css.skeletonThumb} />
+							<span className={css.skeletonLines}>
+								<span />
+								<span />
+								<span />
+							</span>
+						</li>
+					))}
+				</ul>
+			)}
+			{searched && !busy && !selected && !results.length && (
+				<div className={css.empty}>
+					<p>
+						No editions found. Try another title, author or ISBN, or add the
+						book manually.
+					</p>
+					{showManualLink && (
+						<Link className={styles.actionLink} to="/library/new">
+							Add manually
+						</Link>
+					)}
+				</div>
+			)}
+			{duplicate ? (
+				<div role="status">
+					{duplicate.archived
+						? "Already archived. Restore this book from the Library archive."
+						: "Already in your library."}{" "}
+					<Link
+						to={
+							duplicate.archived ? "/library" : "/library/" + duplicate.book.id
+						}
+					>
+						{duplicate.book.title}
+					</Link>
+				</div>
+			) : (
+				isIsbn &&
+				current.isbn !== code && (
+					<div className={styles.actions}>
+						<Button
+							variant="secondary"
+							disabled={disabled || busy || scanning}
+							onClick={() => {
+								if (onSelect({ ...current, isbn: code }))
+									setMessage(
+										"ISBN added to your draft. Review and save the book.",
+									);
+							}}
+						>
+							Use ISBN for manual entry
+						</Button>
+					</div>
+				)
+			)}
+			<ul className={css.results} hidden={!!selected}>
+				{results.map((result) => (
+					<li className={css.result} key={`${result.source}-${result.id}`}>
+						<div className={css.thumbnail}>
+							<BookCover
+								compact
+								book={{
+									title: result.title,
+									author: result.author ?? "",
+									cover: result.image
+										? {
+												source: result.source,
+												id: result.id,
+												url: result.url,
+												image: result.image,
+											}
+										: undefined,
+								}}
+							/>
+						</div>
+						<div>
+							<h3>{result.title}</h3>
+							{result.author && <p>{result.author}</p>}
+							<p className={css.hint}>
+								{[
+									[result.published?.slice(0, 4), result.publisher]
+										.filter(Boolean)
+										.join(", "),
+									result.format,
+									result.language,
+									result.isbn && "ISBN " + result.isbn,
+								]
+									.filter(Boolean)
+									.join(" · ")}
+							</p>
+							<MetadataSource metadata={result} />
+							{library &&
+								!refreshing &&
+								!library.drafts.new &&
+								!lookupPreview && (
+									<Button
+										disabled={
+											disabled || busy || scanning || library.sync?.readOnly
+										}
+										onClick={async () => {
+											const input = reviewedMetadata(
+												emptyBook,
+												result,
+												metadataFields.filter((field) => !!result[field]),
+												retrievedAt,
+												true,
+											);
+											const error = Object.values(
+												validateBook(input, [
+													...library.books,
+													...(library.collection?.archived ?? []),
+												]),
+											)[0];
+											if (error) {
+												setMessage(error);
+												return;
+											}
+											setBusy(true);
+											try {
+												await library.saveBook(input);
+												setMessage(
+													"Added " + result.title + " to your library.",
+												);
+												setResults([]);
+											} catch {
+												setMessage(
+													"Couldn’t save this book. Review the edition or try again.",
+												);
+											} finally {
+												setBusy(false);
+											}
+										}}
+									>
+										Add to library
+									</Button>
+								)}
+							<Button
+								variant="secondary"
+								disabled={disabled || busy || scanning}
+								aria-label={[
+									"Review edition",
+									result.title,
+									result.published,
+									result.format,
+									result.isbn,
+								]
+									.filter(Boolean)
+									.join(", ")}
+								onClick={(event) => {
+									origin.current = event.currentTarget;
+									setSelected(result);
+									setUseCover(false);
+									setFields(
+										metadataFields.filter(
+											(field) =>
+												Boolean(result[field]) &&
+												result[field] !== current[field],
+										),
+									);
+									requestAnimationFrame(() => review.current?.focus());
+								}}
+							>
+								Review edition
+							</Button>
+						</div>
+					</li>
+				))}
+			</ul>
+			{selected && (
+				<div className={css.review}>
+					<h3 ref={review} tabIndex={-1}>
+						Review this edition
+					</h3>
+					<p>
+						<strong>{selected.title}</strong>
+						{selected.author && " — " + selected.author}
+					</p>
+					<p className={css.hint}>
+						{[
+							selected.publisher,
+							selected.published,
+							selected.format,
+							selected.language,
+							selected.series && "Series: " + selected.series,
+							selected.communityRating &&
+								Number(selected.communityRating.toFixed(2)) + " / 5",
+							selected.ratingsCount &&
+								selected.ratingsCount.toLocaleString() + " ratings",
+						]
+							.filter(Boolean)
+							.join(" · ")}
+					</p>
+					<p>
+						{differences.length
+							? "Choose which changes to apply."
+							: "The edition matches your book details."}{" "}
+						Your notes, reading history and ownership stay unchanged.
+					</p>
+					<Button
+						variant="secondary"
+						onClick={() => {
+							setSelected(null);
+							requestAnimationFrame(() => origin.current?.focus());
+						}}
+					>
+						Back to results
+					</Button>
+					{differences.length > 0 && (
+						<fieldset
+							className={styles.fieldset}
+							disabled={disabled || busy || scanning}
+						>
+							<legend>Metadata changes</legend>
+							{differences.map((field) => (
+								<label className={css.choice} key={field}>
+									<input
+										type="checkbox"
+										checked={fields.includes(field)}
+										onChange={(e) =>
+											setFields((previous) =>
+												e.target.checked
+													? [...previous, field]
+													: previous.filter((x) => x !== field),
+											)
+										}
+									/>
+									<span>
+										<strong>{labels[field]}</strong>
+										{current[field] && (
+											<span className={css.previous}>
+												Current: {current[field]}
+											</span>
+										)}
+										<span className={css.proposed}>
+											{selected[field] || "Clear this field"}
+										</span>
+									</span>
+								</label>
+							))}
+						</fieldset>
+					)}
+					{selected.image ? (
+						<>
+							<label className={css.choice}>
+								<input
+									type="checkbox"
+									checked={useCover}
+									disabled={disabled || busy || scanning}
+									onChange={(e) => setUseCover(e.target.checked)}
+								/>
+								Use this edition’s cover
+								{current.cover ? " in place of the current cover" : ""}.
+								Previewing and displaying it contacts {selected.source}.
+							</label>
+							{useCover && (
+								<img
+									key={selected.image}
+									src={selected.image}
+									referrerPolicy="no-referrer"
+									width="100"
+									alt="Selected edition cover"
+									onError={() => {
+										setUseCover(false);
+										setMessage(
+											"Cover unavailable. Try again or upload your own image.",
+										);
+									}}
+								/>
+							)}
+						</>
+					) : (
+						<p>No cover supplied. You can upload one in the book form.</p>
+					)}
+					<MetadataSource metadata={selected} />
+					<p>
+						Apply to update the draft and its source. Save the book to keep your
+						changes.
+					</p>
+					<Button
+						disabled={disabled || busy || scanning}
+						onClick={() => {
+							if (
+								!onSelect(
+									reviewedMetadata(
+										current,
+										selected,
+										fields,
+										retrievedAt,
+										useCover,
+									),
+								)
+							)
+								return;
+							setSelected(null);
+							setMessage(
+								"Reviewed metadata added to your draft. Review the form before saving.",
+							);
+						}}
+					>
+						Apply reviewed metadata
+					</Button>
+				</div>
+			)}
+		</section>
+	);
+}

@@ -1,0 +1,74 @@
+.state {
+	display: grid;
+	justify-items: center;
+	gap: var(--space-4);
+	text-align: center;
+	padding: var(--space-6);
+	margin-block: var(--space-4);
+	background: var(--color-surface);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-lg);
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+.state > svg {
+	width: var(--icon-xl);
+	height: var(--icon-xl);
+	color: var(--color-accent);
+}
+.message {
+	max-width: 42rem;
+	color: var(--color-text-secondary);
+}
+.spinner {
+	animation: turn 800ms linear infinite;
+}
+.skeletons {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-4);
+	width: 100%;
+	max-width: 38rem;
+}
+.skeleton {
+	aspect-ratio: var(--cover-aspect-ratio);
+	background: var(--color-accent-subtle);
+	border-radius: var(--radius-md);
+	animation: pulse 1.6s ease-in-out infinite alternate;
+}
+.offline {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	margin-block: var(--space-3);
+	padding: var(--space-4);
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-md);
+	background: var(--color-accent-subtle);
+	color: var(--color-text);
+}
+.offline svg {
+	flex-shrink: 0;
+}
+@keyframes turn {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes pulse {
+	to {
+		opacity: 0.5;
+	}
+}
+@media (min-width: 640px) {
+	.skeletons {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.spinner,
+	.skeleton {
+		animation: none;
+	}
+}

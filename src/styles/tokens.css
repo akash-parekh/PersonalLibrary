@@ -7,7 +7,31 @@
 	--color-accent: #27654b;
 	--color-on-accent: #ffffff;
 	--color-border: #d9e2dc;
-	--color-accent-subtle: #e5efe9;
+	--color-control-border: #748279;
+	--color-accent-subtle: #e7eee9;
+	--color-danger: #b42318;
+	--color-on-danger: #ffffff;
+
+	/* Semantic status and interaction */
+	--color-focus-ring: #27654b;
+	--color-error-text: #b42318;
+	--color-error-border: #b42318;
+	--color-error-surface: #fdf1ef;
+	--color-danger-hover: #8f1c13;
+	--color-warning-text: #7a4d00;
+	--color-warning-border: #b7791f;
+	--color-warning-surface: #fff4e0;
+	--color-success-text: #1e6b45;
+	--color-success-border: #2f855a;
+	--color-success-surface: #e6f4ec;
+	--color-inverse-surface: #17211c;
+	--color-inverse-text: #ffffff;
+	--color-scrim: rgb(8 14 16 / 55%);
+
+	/* Disabled states: readable without opacity */
+	--color-disabled-surface: #e9eeeb;
+	--color-disabled-text: #59675f;
+	--color-disabled-border: #74847b;
 
 	/* spacing */
 	--space-1: 0.25rem;
@@ -22,6 +46,7 @@
 	/* Border radius */
 	--radius-sm: 0.25rem;
 	--radius-md: 0.5rem;
+	--radius-control: 0.625rem;
 	--radius-lg: 0.75rem;
 	--radius-xl: 1rem;
 	--radius-full: 9999px;
@@ -38,6 +63,7 @@
 
 	/* Layout */
 	--sidebar-width: 15rem;
+	--sidebar-rail-width: 5rem;
 	--bottom-nav-height: 4rem;
 	--touch-target-min: 44px;
 	--cover-aspect-ratio: 2 / 3;
@@ -66,6 +92,7 @@
 	--text-2xl: 1.5rem;
 	--text-3xl: 1.875rem;
 	--text-4xl: 2.25rem;
+	--text-display: 2.5rem;
 	--text-5xl: 3rem;
 
 	/* Font weights */
@@ -78,6 +105,8 @@
 	--leading-tight: 1.2;
 	--leading-snug: 1.375;
 	--leading-normal: 1.5;
+	--leading-heading: 1.4;
+	--leading-control: 1.4;
 	--leading-relaxed: 1.625;
 
 	/* Letter spacing */

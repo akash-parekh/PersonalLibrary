@@ -3,9 +3,11 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "@/App";
 import { ThemeProvider } from "@/app/theme/theme-provider";
+import { startOfflineShell } from "@/offline/shell";
 
 import "./index.css";
 
+startOfflineShell();
 const rootElement = document.getElementById("root");
 
 if (!rootElement) {
@@ -15,7 +17,9 @@ if (!rootElement) {
 createRoot(rootElement).render(
 	<StrictMode>
 		<ThemeProvider>
-			<BrowserRouter>
+			<BrowserRouter
+				basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}
+			>
 				<App />
 			</BrowserRouter>
 		</ThemeProvider>

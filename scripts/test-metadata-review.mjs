@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+	emptyBook,
+	isbnIdentity,
+	validateBook,
+} from "../src/features/library/book-model.ts";
+import { reviewedMetadata } from "../src/features/metadata/metadata-review.ts";
+
+const candidate = {
+	id: "1",
+	source: "Hardcover",
+	url: "https://hardcover.app/books/2/editions",
+	title: "New",
+	author: "Writer",
+	isbn: "9780306406157",
+	totalPages: "200",
+	genre: "Science",
+	series: "",
+	publisher: "Fixture Press",
+	published: "2024-03-01",
+	format: "Hardcover",
+	language: "English",
+};
+test("review applies only selected fields and preserves personal/private fields", () => {
+	const original = {
+		...emptyBook,
+		title: "Old",
+		genre: "Keep genre",
+		series: "Keep series",
+		notes: "Private",
+		ownership: "Owned",
+		reading: "Reading",
+		progress: "20",
+		rating: "4",
+		started: "2026-01-01",
+	};
+	const applied = reviewedMetadata(
+		original,
+		candidate,
+		["title", "isbn", "totalPages"],
+		"2026-12-17T00:00:00.000Z",
+	);
+	assert.equal(applied.title, "New");
+	assert.equal(applied.author, "");
+	assert.equal(applied.genre, "Keep genre");
+	assert.equal(applied.series, "Keep series");
+	for (const field of [
+		"notes",
+		"ownership",
+		"reading",
+		"progress",
+		"rating",
+		"started",
+	])
+		assert.equal(applied[field], original[field]);
+	assert.equal(applied.metadata.id, "1");
+	assert.equal(applied.metadata.genre, "Science");
+	assert.equal(applied.metadata.language, "English");
+	assert.equal(applied.metadata.format, "Hardcover");
+	assert.equal(applied.metadata.publisher, "Fixture Press");
+	assert.equal(applied.metadata.published, "2024-03-01");
+	assert.equal(original.metadata, undefined);
+});
+test("unknown values clear only when explicitly selected", () => {
+	const original = { ...emptyBook, series: "Existing" };
+	assert.equal(
+		reviewedMetadata(original, candidate, [], "now").series,
+		"Existing",
+	);
+	assert.equal(
+		reviewedMetadata(original, candidate, ["series"], "now").series,
+		"",
+	);
+});
+test("equivalent ISBNs block duplicates but allow same-record edits", () => {
+	assert.equal(isbnIdentity("0-306-40615-2"), "9780306406157");
+	const books = [
+		{
+			...emptyBook,
+			id: "one",
+			createdAt: "now",
+			title: "Old",
+			isbn: "0306406152",
+		},
+	];
+	assert.ok(
+		validateBook({ ...emptyBook, title: "New", isbn: "9780306406157" }, books)
+			.isbn,
+	);
+	assert.equal(
+		validateBook(
+			{ ...emptyBook, title: "New", isbn: "9780306406157" },
+			books,
+			"one",
+		).isbn,
+		undefined,
+	);
+});
+test("refresh cannot bypass progress validation", () => {
+	const current = {
+		...emptyBook,
+		title: "Old",
+		progress: "300",
+		totalPages: "400",
+	};
+	const next = reviewedMetadata(current, candidate, ["totalPages"], "now");
+	assert.ok(validateBook(next, []).progress);
+});
+test("cover replacement is explicit and keeps its own source on later refresh", () => {
+	const current = {
+		...emptyBook,
+		cover: { source: "Upload", path: "private" },
+	};
+	const edition = {
+		...candidate,
+		image: "https://assets.hardcover.app/edition/1/book.jpeg",
+	};
+	const now = new Date().toISOString();
+	assert.deepEqual(
+		reviewedMetadata(current, edition, [], now).cover,
+		current.cover,
+	);
+	const linked = reviewedMetadata(current, edition, [], now, true);
+	assert.equal(linked.cover.image, edition.image);
+	const refreshed = reviewedMetadata(
+		linked,
+		{ ...candidate, id: "2" },
+		[],
+		now,
+	);
+	assert.equal(refreshed.cover.id, "1");
+	assert.equal(refreshed.metadata.id, "2");
+});
