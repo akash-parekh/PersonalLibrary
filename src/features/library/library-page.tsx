@@ -112,7 +112,7 @@ export default function LibraryPage() {
 	}
 	return (
 		<div className={styles.page + " " + styles.shelfPage}>
-			<PageHeader title="Library" add={books.length > 0} />
+			<PageHeader scenic title="Library" add={books.length > 0} />
 			<SessionNotice />
 			{books.length === 0 ? (
 				collection?.archived.length ? (
