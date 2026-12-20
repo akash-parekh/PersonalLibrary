@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { useOnlineStatus } from "@/components/shared/page-state/use-online-status";
 import { useActionFocus } from "@/components/shared/use-action-focus";
 import { Button } from "@/components/ui/button";
 import {
-	BookRow,
+	BookGallery,
 	EmptyState,
 	PageHeader,
 	SessionNotice,
@@ -22,6 +23,11 @@ export default function WishlistPage() {
 		priority: string;
 	} | null>(null);
 	const wishes = books.filter((book) => book.ownership === "Want to Buy");
+	const [section, setSection] = useState<"books" | "series" | null>(null);
+	const seriesCount = collection?.wishes.length ?? 0;
+	const series = section
+		? section === "series"
+		: !undo && !wishes.length && seriesCount > 0;
 	const rank = { High: 0, Normal: 1, Low: 2 };
 	const shown = wishes
 		.filter((book) => !priority || book.priority === priority)
@@ -33,108 +39,133 @@ export default function WishlistPage() {
 		<div className={styles.page}>
 			<PageHeader title="Wishlist" add={wishes.length > 0} />
 			<SessionNotice />
-
-			{undo && (
-				<div className={styles.notice} role="status">
-					Marked as owned. Reading status is unchanged.{" "}
+			{collection && (
+				<div className={styles.actions} role="group" aria-label="Wishlist view">
 					<Button
-						disabled={!online || saving}
-						ref={focusTarget("undo")}
-						variant="ghost"
-						onClick={async () => {
-							try {
-								await updateBook(
-									undo.id,
-									{ ownership: "Want to Buy" },
-									undo.version,
-								);
-								if (priority && priority !== undo.priority) setPriority("");
-								requestFocus(undo.id);
-								setUndo(null);
-							} catch {
-								/* Provider displays save errors. */
-							}
-						}}
+						variant={series ? "secondary" : "primary"}
+						aria-pressed={!series}
+						onClick={() => setSection("books")}
 					>
-						Undo
+						Books ({wishes.length})
+					</Button>
+					<Button
+						variant={series ? "primary" : "secondary"}
+						aria-pressed={series}
+						onClick={() => setSection("series")}
+					>
+						Series ({seriesCount})
 					</Button>
 				</div>
 			)}
-			{!wishes.length ? (
-				<EmptyState title="Your wishlist is empty">
-					Choose “Want to Buy” when adding or editing a book.
-				</EmptyState>
+			{series ? (
+				<SeriesWishes />
 			) : (
 				<>
-					<div className={styles.wishHeading}>
-						<div>
-							<h2>Books to buy</h2>
-							<p className={styles.muted} role="status">
-								{wishes.length} {wishes.length === 1 ? "book" : "books"} ·{" "}
-								{collection?.wishes.length ?? 0}{" "}
-								{(collection?.wishes.length ?? 0) === 1
-									? "series wish"
-									: "series wishes"}
-								{priority ? ` · ${priority} priority` : ""}
-								{shown.length !== wishes.length
-									? ` · ${shown.length} shown`
-									: ""}
-							</p>
-						</div>
-						<label className={styles.field}>
-							Purchase priority
-							<select
-								className={styles.control}
-								value={priority}
-								onChange={(event) => setPriority(event.target.value)}
+					{undo && (
+						<div className={styles.notice} role="status">
+							Marked as owned. Reading status is unchanged.{" "}
+							<Button
+								disabled={!online || saving}
+								ref={focusTarget("undo")}
+								variant="ghost"
+								onClick={async () => {
+									try {
+										await updateBook(
+											undo.id,
+											{ ownership: "Want to Buy" },
+											undo.version,
+										);
+										if (priority && priority !== undo.priority) setPriority("");
+										requestFocus(undo.id);
+										setUndo(null);
+									} catch {
+										/* Provider displays save errors. */
+									}
+								}}
 							>
-								<option value="">All priorities</option>
-								{["High", "Normal", "Low"].map((option) => (
-									<option key={option}>{option}</option>
-								))}
-							</select>
-						</label>
-					</div>
-					{shown.length ? (
-						shown.map((book) => (
-							<BookRow book={book} key={book.id}>
-								<div className={styles.actions}>
-									<span className={styles.badge} data-priority={book.priority}>
-										{book.priority} priority
-									</span>
-									<Button
-										disabled={!online || saving}
-										ref={focusTarget(book.id)}
-										variant="secondary"
-										onClick={async () => {
-											try {
-												const saved = await updateBook(book.id, {
-													ownership: "Owned",
-												});
-												requestFocus("undo");
-												setUndo({
-													id: saved.id,
-													version: saved.version,
-													priority: book.priority,
-												});
-											} catch {
-												/* Provider displays save errors. */
-											}
-										}}
-									>
-										Mark as owned
-									</Button>
-								</div>
-							</BookRow>
-						))
-					) : (
-						<EmptyState title="No books at this priority" action={false}>
-							Choose a different priority to see your wishes.
+								Undo
+							</Button>
+						</div>
+					)}
+					{!wishes.length ? (
+						<EmptyState
+							title={
+								collection?.wishes.length
+									? "No individual books yet"
+									: "Your wishlist is empty"
+							}
+						>
+							Save an edition in Discover or choose “Want to Buy” when editing a
+							book. <Link to="/discover">Browse books</Link>
 						</EmptyState>
+					) : (
+						<>
+							<div className={styles.wishHeading}>
+								<div>
+									<h2>Books to buy</h2>
+									<p className={styles.muted} role="status">
+										Highest priority first{" "}
+										{priority ? ` · ${priority} priority` : ""}
+										{shown.length !== wishes.length
+											? ` · ${shown.length} shown`
+											: ""}
+									</p>
+								</div>
+								<label className={styles.field}>
+									Purchase priority
+									<select
+										className={styles.control}
+										value={priority}
+										onChange={(event) => setPriority(event.target.value)}
+									>
+										<option value="">All priorities</option>
+										{["High", "Normal", "Low"].map((option) => (
+											<option key={option}>{option}</option>
+										))}
+									</select>
+								</label>
+							</div>
+							{shown.length ? (
+								<BookGallery
+									books={shown}
+									renderWishlistAction={(book) => (
+										<Button
+											disabled={!online || saving}
+											ref={focusTarget(book.id)}
+											variant="secondary"
+											onClick={async () => {
+												try {
+													const saved = await updateBook(
+														book.id,
+														{
+															ownership: "Owned",
+														},
+														book.version,
+													);
+													requestFocus("undo");
+													setUndo({
+														id: saved.id,
+														version: saved.version,
+														priority: book.priority,
+													});
+												} catch {
+													/* Provider displays save errors. */
+												}
+											}}
+										>
+											Mark as owned
+										</Button>
+									)}
+								/>
+							) : (
+								<EmptyState title="No books at this priority" action={false}>
+									Choose a different priority to see your wishes.
+								</EmptyState>
+							)}
+						</>
 					)}
 				</>
 			)}
-			<SeriesWishes />
 		</div>
 	);
 }

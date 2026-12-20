@@ -30,11 +30,7 @@ export default function HomePage() {
 		...(reading.length ? [{ title: "Up next", items: next }] : []),
 		{ title: "Recently added", items: recent },
 	].filter((shelf) => shelf.items.length);
-	function shelf({
-		title,
-		items,
-		primary = false,
-	}: (typeof shelves)[number] & { primary?: boolean }) {
+	function shelf({ title, items }: (typeof shelves)[number]) {
 		return (
 			<section className={styles.section} key={title}>
 				<div className={styles.wishHeading}>
@@ -47,7 +43,7 @@ export default function HomePage() {
 						See all
 					</Link>
 				</div>
-				<BookGallery books={items} dense={primary} />
+				<BookGallery books={items} />
 			</section>
 		);
 	}
@@ -65,7 +61,7 @@ export default function HomePage() {
 					Add your first book to start your library.
 				</EmptyState>
 			) : (
-				shelf({ ...shelves[0], primary: true })
+				shelf(shelves[0])
 			)}
 			<ReadingGoal />
 			{shelves.slice(1).map((item) => shelf(item))}

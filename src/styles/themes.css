@@ -5,19 +5,20 @@
 :root[data-theme="dark"] {
 	color-scheme: dark;
 
-	--color-canvas: #080e10;
-	--color-surface: #1c292c;
-	--color-text: #f7fcff;
-	--color-text-secondary: #c4d4dc;
-	--color-accent: #68edbd;
-	--color-on-accent: #080e10;
-	--color-border: #50666b;
-	--color-control-border: #94afb7;
+	--color-canvas: #0c1917;
+	--color-navigation: #102923;
+	--color-surface: #162c26;
+	--color-text: #f5f6ef;
+	--color-text-secondary: #b1c3b9;
+	--color-accent: #94dfbb;
+	--color-on-accent: #0c1917;
+	--color-border: #2c443d;
+	--color-control-border: #91afa0;
 	--color-danger: #ff958a;
-	--color-on-danger: #080e10;
-	--color-accent-subtle: #20453e;
+	--color-on-danger: #0c1917;
+	--color-accent-subtle: #204336;
 
-	--color-focus-ring: #68edbd;
+	--color-focus-ring: var(--color-accent);
 	--color-error-text: #ffb4ab;
 	--color-error-border: #ff958a;
 	--color-error-surface: #3a2422;
@@ -32,9 +33,9 @@
 	--color-inverse-text: #111715;
 	--color-scrim: rgb(0 0 0 / 65%);
 
-	--color-disabled-surface: #252f32;
-	--color-disabled-text: #b6c4ca;
-	--color-disabled-border: #73868d;
+	--color-disabled-surface: #243832;
+	--color-disabled-text: #b6c8bf;
+	--color-disabled-border: #829c91;
 
 	--shadow-sm: 0 1px 2px rgb(0 0 0 / 15%);
 	--shadow-md: 0 2px 8px rgb(0 0 0 / 20%);
@@ -46,19 +47,20 @@
 	:root:not([data-theme]) {
 		color-scheme: dark;
 
-		--color-canvas: #080e10;
-		--color-surface: #1c292c;
-		--color-text: #f7fcff;
-		--color-text-secondary: #c4d4dc;
-		--color-accent: #68edbd;
-		--color-on-accent: #080e10;
-		--color-border: #50666b;
-		--color-control-border: #94afb7;
+		--color-canvas: #0c1917;
+		--color-navigation: #102923;
+		--color-surface: #162c26;
+		--color-text: #f5f6ef;
+		--color-text-secondary: #b1c3b9;
+		--color-accent: #94dfbb;
+		--color-on-accent: #0c1917;
+		--color-border: #2c443d;
+		--color-control-border: #91afa0;
 		--color-danger: #ff958a;
-		--color-on-danger: #080e10;
-		--color-accent-subtle: #20453e;
+		--color-on-danger: #0c1917;
+		--color-accent-subtle: #204336;
 
-		--color-focus-ring: #68edbd;
+		--color-focus-ring: var(--color-accent);
 		--color-error-text: #ffb4ab;
 		--color-error-border: #ff958a;
 		--color-error-surface: #3a2422;
@@ -73,9 +75,9 @@
 		--color-inverse-text: #111715;
 		--color-scrim: rgb(0 0 0 / 65%);
 
-		--color-disabled-surface: #252f32;
-		--color-disabled-text: #b6c4ca;
-		--color-disabled-border: #73868d;
+		--color-disabled-surface: #243832;
+		--color-disabled-text: #b6c8bf;
+		--color-disabled-border: #829c91;
 
 		--shadow-sm: 0 1px 2px rgb(0 0 0 / 15%);
 		--shadow-md: 0 2px 8px rgb(0 0 0 / 20%);

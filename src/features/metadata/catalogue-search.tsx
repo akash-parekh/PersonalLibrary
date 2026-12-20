@@ -12,12 +12,17 @@ import {
 	validateBook,
 	validIsbn,
 } from "@/features/library/book-model";
-import { BookCover } from "@/features/library/components/library-ui";
+import {
+	BookFace,
+	BookGrid,
+	BookGridSkeleton,
+} from "@/features/library/components/library-ui";
 import styles from "@/features/library/components/library-ui.module.css";
 import { LibraryContext } from "@/features/library/library-context";
 import type { Candidate } from "../../../supabase/functions/metadata-lookup/providers";
 import { androidScanner, scanBook } from "./android-scan";
 import css from "./catalogue-search.module.css";
+import { editionGroups } from "./edition-groups";
 import { isbnMatch, scanFailure } from "./isbn-scan";
 import {
 	type MetadataField,
@@ -55,6 +60,79 @@ const labels: Record<MetadataField, string> = {
 	genre: "Genre",
 	series: "Series",
 };
+function SaveSeries({
+	suggestion,
+	disabled,
+}: {
+	suggestion: string;
+	disabled: boolean;
+}) {
+	const library = useContext(LibraryContext);
+	const [title, setTitle] = useState(suggestion);
+	const [error, setError] = useState("");
+	const [pending, setPending] = useState(false);
+	const collection = library?.collection;
+	if (!collection) return null;
+	const clean = title.trim().replace(/\s+/g, " ");
+	const saved = collection.wishes.some(
+		(w) =>
+			w.title.trim().replace(/\s+/g, " ").toLowerCase() === clean.toLowerCase(),
+	);
+	return (
+		<details className={styles.genrePicker}>
+			<summary>Save a series to Wishlist</summary>
+			<form
+				className={styles.section}
+				onSubmit={async (event) => {
+					event.preventDefault();
+					if (!clean || saved || pending || disabled) return;
+					setPending(true);
+					setError("");
+					try {
+						await collection.addWish(clean, "Normal");
+					} catch {
+						setError(
+							"Couldn’t save the series. Check your connection and try again.",
+						);
+					} finally {
+						setPending(false);
+					}
+				}}
+			>
+				<label className={styles.field}>
+					Series name
+					<input
+						className={styles.control}
+						value={title}
+						required
+						maxLength={200}
+						disabled={pending}
+						onChange={(event) => {
+							setTitle(event.target.value);
+							setError("");
+						}}
+					/>
+				</label>
+				<p className={css.hint}>
+					Save the whole series as one wish. Individual books stay unchanged.
+				</p>
+				{saved ? (
+					<p role="status">
+						Already on your <Link to="/wishlist">Wishlist</Link>.
+					</p>
+				) : (
+					<div className={styles.actions}>
+						<Button type="submit" disabled={disabled || pending || !clean}>
+							Save series
+						</Button>
+					</div>
+				)}
+				{error && <p role="alert">{error}</p>}
+			</form>
+		</details>
+	);
+}
+
 export function CatalogueSearch({
 	disabled: externallyDisabled,
 	onSelect,
@@ -91,7 +169,8 @@ export function CatalogueSearch({
 				editingId,
 			)
 		: undefined;
-	const [results, setResults] = useState<Candidate[]>([]);
+	const [editions, setEditions] = useState<Record<string, number>>({});
+	const [results, setResults] = useState<Candidate[][]>([]);
 	const [searched, setSearched] = useState(false);
 	const [message, setMessage] = useState("");
 	const [selected, setSelected] = useState<Candidate | null>(null);
@@ -150,16 +229,25 @@ export function CatalogueSearch({
 		try {
 			const data = await (lookupPreview ?? searchCatalogue)(query.trim());
 			if (request !== generation.current) return;
-			setResults(data.results);
+			setEditions({});
+			const grouped = editionGroups(data.results);
+			const count = grouped.reduce((total, group) => total + group.length, 0);
+			setResults(grouped);
 			setSearched(true);
 			setRetrievedAt(new Date().toISOString());
 			setMessage(
 				[
 					...data.warnings,
 					data.results.length
-						? data.results.length === 1
+						? count === 1
 							? "1 edition found."
-							: data.results.length + " editions found."
+							: count +
+								" editions found." +
+								(grouped.length < count
+									? " Grouped into " +
+										grouped.length +
+										(grouped.length === 1 ? " book." : " books.")
+									: "")
 						: "",
 				]
 					.filter(Boolean)
@@ -243,20 +331,20 @@ export function CatalogueSearch({
 				or library.
 			</p>
 			{message && <p role="status">{message}</p>}
-			{busy && (
-				<ul className={css.results} aria-hidden="true">
-					{[0, 1].map((index) => (
-						<li className={css.skeletonResult} key={index}>
-							<span className={css.skeletonThumb} />
-							<span className={css.skeletonLines}>
-								<span />
-								<span />
-								<span />
-							</span>
-						</li>
-					))}
-				</ul>
-			)}
+			{showManualLink &&
+				!lookupPreview &&
+				!selected &&
+				!isIsbn &&
+				query.trim().length >= 2 && (
+					<SaveSeries
+						key={query}
+						suggestion={query.trim()}
+						disabled={
+							disabled || busy || scanning || Boolean(library?.sync?.readOnly)
+						}
+					/>
+				)}
+			{busy && results.length === 0 && <BookGridSkeleton />}
 			{searched && !busy && !selected && !results.length && (
 				<div className={css.empty}>
 					<p>
@@ -302,119 +390,176 @@ export function CatalogueSearch({
 					</div>
 				)
 			)}
-			<ul className={css.results} hidden={!!selected}>
-				{results.map((result) => (
-					<li className={css.result} key={`${result.source}-${result.id}`}>
-						<div className={css.thumbnail}>
-							<BookCover
-								compact
-								book={{
-									title: result.title,
-									author: result.author ?? "",
-									cover: result.image
-										? {
-												source: result.source,
-												id: result.id,
-												url: result.url,
-												image: result.image,
+			<div hidden={!!selected || results.length === 0}>
+				<BookGrid>
+					{results.map((group) => {
+						const first = group[0];
+						const groupId = first.source + "-" + first.id;
+						const result = group[editions[groupId] ?? 0] ?? first;
+						return (
+							<article className={styles.cardShell} key={groupId}>
+								<div className={styles.card}>
+									<BookFace
+										book={{
+											title: result.title,
+											author: result.author ?? "",
+											cover: result.image
+												? {
+														source: result.source,
+														id: result.id,
+														url: result.url,
+														image: result.image,
+													}
+												: undefined,
+										}}
+									/>
+								</div>
+
+								{group.length > 1 && (
+									<label className={styles.field}>
+										{group.length} editions
+										<select
+											aria-label={"Choose edition of " + first.title}
+											className={styles.control}
+											value={editions[groupId] ?? 0}
+											disabled={busy || scanning}
+											onChange={(event) =>
+												setEditions({
+													...editions,
+													[groupId]: Number(event.target.value),
+												})
 											}
-										: undefined,
-								}}
-							/>
-						</div>
-						<div>
-							<h3>{result.title}</h3>
-							{result.author && <p>{result.author}</p>}
-							<p className={css.hint}>
-								{[
-									[result.published?.slice(0, 4), result.publisher]
+										>
+											{group.map((edition, index) => (
+												<option key={edition.source + edition.id} value={index}>
+													{[
+														index + 1,
+														edition.published?.slice(0, 4),
+														edition.format,
+														edition.language,
+														edition.publisher,
+														edition.isbn,
+														edition.source,
+													]
+														.filter(Boolean)
+														.join(" · ")}
+												</option>
+											))}
+										</select>
+									</label>
+								)}
+								<p className={css.hint}>
+									{[
+										[result.published?.slice(0, 4), result.publisher]
+											.filter(Boolean)
+											.join(", "),
+										result.format,
+										result.language,
+										result.isbn && "ISBN " + result.isbn,
+									]
 										.filter(Boolean)
-										.join(", "),
-									result.format,
-									result.language,
-									result.isbn && "ISBN " + result.isbn,
-								]
-									.filter(Boolean)
-									.join(" · ")}
-							</p>
-							<MetadataSource metadata={result} />
-							{library &&
-								!refreshing &&
-								!library.drafts.new &&
-								!lookupPreview && (
+										.join(" · ")}
+								</p>
+								<MetadataSource metadata={result} />
+								<div className={styles.shelfActions}>
+									{library &&
+										!refreshing &&
+										!library.drafts.new &&
+										!lookupPreview &&
+										(showManualLink ? ["library", "wish"] : ["library"]).map(
+											(destination) => (
+												<Button
+													key={destination}
+													variant={
+														destination === "wish" ? "secondary" : "primary"
+													}
+													disabled={
+														disabled ||
+														busy ||
+														scanning ||
+														library.sync?.readOnly
+													}
+													onClick={async () => {
+														const wishlist = destination === "wish";
+														const input = reviewedMetadata(
+															emptyBook,
+															result,
+															metadataFields.filter((field) => !!result[field]),
+															retrievedAt,
+															true,
+														);
+														if (wishlist) input.ownership = "Want to Buy";
+														const error = Object.values(
+															validateBook(input, [
+																...library.books,
+																...(library.collection?.archived ?? []),
+															]),
+														)[0];
+														if (error) {
+															setMessage(error);
+															return;
+														}
+														setBusy(true);
+														try {
+															await library.saveBook(input);
+															setMessage(
+																"Added " +
+																	result.title +
+																	(wishlist
+																		? " to your wishlist."
+																		: " to your library."),
+															);
+															setSearched(false);
+															setResults([]);
+														} catch {
+															setMessage(
+																"Couldn’t save this book. Review the edition or try again.",
+															);
+														} finally {
+															setBusy(false);
+														}
+													}}
+												>
+													{destination === "wish"
+														? "Save to wishlist"
+														: "Add to library"}
+												</Button>
+											),
+										)}
 									<Button
-										disabled={
-											disabled || busy || scanning || library.sync?.readOnly
-										}
-										onClick={async () => {
-											const input = reviewedMetadata(
-												emptyBook,
-												result,
-												metadataFields.filter((field) => !!result[field]),
-												retrievedAt,
-												true,
+										variant="secondary"
+										disabled={disabled || busy || scanning}
+										aria-label={[
+											"Review edition",
+											result.title,
+											result.published,
+											result.format,
+											result.isbn,
+										]
+											.filter(Boolean)
+											.join(", ")}
+										onClick={(event) => {
+											origin.current = event.currentTarget;
+											setSelected(result);
+											setUseCover(false);
+											setFields(
+												metadataFields.filter(
+													(field) =>
+														Boolean(result[field]) &&
+														result[field] !== current[field],
+												),
 											);
-											const error = Object.values(
-												validateBook(input, [
-													...library.books,
-													...(library.collection?.archived ?? []),
-												]),
-											)[0];
-											if (error) {
-												setMessage(error);
-												return;
-											}
-											setBusy(true);
-											try {
-												await library.saveBook(input);
-												setMessage(
-													"Added " + result.title + " to your library.",
-												);
-												setResults([]);
-											} catch {
-												setMessage(
-													"Couldn’t save this book. Review the edition or try again.",
-												);
-											} finally {
-												setBusy(false);
-											}
+											requestAnimationFrame(() => review.current?.focus());
 										}}
 									>
-										Add to library
+										Review edition
 									</Button>
-								)}
-							<Button
-								variant="secondary"
-								disabled={disabled || busy || scanning}
-								aria-label={[
-									"Review edition",
-									result.title,
-									result.published,
-									result.format,
-									result.isbn,
-								]
-									.filter(Boolean)
-									.join(", ")}
-								onClick={(event) => {
-									origin.current = event.currentTarget;
-									setSelected(result);
-									setUseCover(false);
-									setFields(
-										metadataFields.filter(
-											(field) =>
-												Boolean(result[field]) &&
-												result[field] !== current[field],
-										),
-									);
-									requestAnimationFrame(() => review.current?.focus());
-								}}
-							>
-								Review edition
-							</Button>
-						</div>
-					</li>
-				))}
-			</ul>
+								</div>
+							</article>
+						);
+					})}
+				</BookGrid>
+			</div>
 			{selected && (
 				<div className={css.review}>
 					<h3 ref={review} tabIndex={-1}>

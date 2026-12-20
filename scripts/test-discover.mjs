@@ -146,3 +146,63 @@ test("goals use local calendar boundaries, valid dates and active Read records o
 	assert.equal(goalProgress(books, "2026-12-31").completed.length, 3);
 	assert.equal(goalProgress(books, "2027-01-01").completed.length, 0);
 });
+
+import { discoveryShelves } from "../src/features/discover/shelves.ts";
+import { genreOptions } from "../src/features/library/genres.ts";
+
+test("genre counts are per book, ignoring aliases and case", () => {
+	assert.deepEqual(
+		genreOptions([
+			{ genre: "Fantasy, Self help; Self-Help | Art" },
+			{ genre: " fantasy ; " },
+		]),
+		[
+			{ label: "Fantasy", count: 2 },
+			{ label: "Art", count: 1 },
+			{ label: "Self-Help", count: 1 },
+		],
+	);
+});
+test("Discover reserves six ratings, removes duplicates and explains matches", () => {
+	const works = Array.from({ length: 9 }, (_, i) => ({
+		key: String(i),
+		title: String(i),
+		author_name: [i === 2 ? "Author" : "Other"],
+		subject: i === 1 ? ["fantasy"] : [],
+	}));
+	const { matches, picks } = discoveryShelves(
+		[history, book("0")],
+		[...works, works[1]],
+	);
+	assert.deepEqual(
+		matches.map((m) => m.item.title),
+		["2", "1"],
+	);
+	assert.equal(picks.length, 6);
+	assert.equal(discoveryShelves([], works).matches.length, 0);
+	assert.equal(
+		discoveryShelves([{ ...history, rating: "1" }], works).matches.length,
+		0,
+	);
+});
+
+test("Discover favors highly rated reading history and rotates authors", () => {
+	const works = Array.from({ length: 10 }, (_, i) => ({
+		key: String(i),
+		title: String(i),
+		author_name: [i === 0 ? "Other" : i < 4 ? "Author" : "Unknown"],
+		ratings_average: 4.5,
+	}));
+	const { matches } = discoveryShelves(
+		[
+			history,
+			book("0", { author: "Author" }),
+			book("Second", { author: "Other" }),
+		],
+		works,
+	);
+	assert.deepEqual(
+		matches.map((m) => m.item.title),
+		["1", "0", "2", "3"],
+	);
+});

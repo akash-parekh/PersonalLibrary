@@ -168,6 +168,12 @@ try {
 	const firstPick = p.locator("article h3").first();
 	await firstPick.waitFor();
 	const savedTitle = await firstPick.innerText();
+	await fill("catalogue-query", "Farseer Trilogy");
+	await p.getByText("Save a series to Wishlist").click();
+	await click("Save series");
+	await p.getByText(/Already on your/).waitFor();
+	await p.getByLabel("Series name").fill(" farseer   trilogy ");
+	assert.equal(await p.getByRole("button", { name: "Save series" }).count(), 0);
 	await p.route(
 		"https://openlibrary.org/search.json*",
 		(route) => route.fulfill({ json: { docs: [] } }),
@@ -201,8 +207,11 @@ try {
 	);
 	await axe();
 	await go("wishlist");
+	const seriesToggle = p.getByRole("button", { name: /^Series \(2\)$/ });
+	await seriesToggle.click();
 	await off();
 	await p.getByLabel("Priority for Private series").waitFor();
+	await p.getByLabel("Priority for Farseer Trilogy").waitFor();
 	assert.ok(await p.getByText("Add series", { exact: true }).isDisabled());
 	await go("library");
 	await wait("Cached book");
@@ -227,6 +236,7 @@ try {
 		admin
 			.from("series_wishes")
 			.update({ title: "Updated series" })
+			.eq("title", "Private series")
 			.eq("user_id", user.id),
 	);
 	// Fail the final table after the book pages have succeeded.
@@ -248,6 +258,7 @@ try {
 	await ready();
 	assert.deepEqual(await db(), [[user.id, ["Changed elsewhere"]]]);
 	await go("wishlist");
+	await seriesToggle.click();
 	await p.getByLabel("Priority for Updated series").waitFor();
 	await go("library/" + item.id + "/edit");
 	await fill("title", "Draft survives");

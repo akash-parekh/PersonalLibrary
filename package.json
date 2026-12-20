@@ -29,6 +29,7 @@
 		"android:package": "cd android && ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease && cd .. && node scripts/check-android.mjs",
 		"android:verify": "node scripts/check-android.mjs",
 		"test:scanner": "node --experimental-strip-types --test scripts/test-isbn-scan.mjs",
+		"test:gallery": "node scripts/test-gallery-browser.mjs",
 		"test:discover": "node --experimental-strip-types --test scripts/test-discover.mjs",
 		"test:account": "node scripts/test-account-browser.mjs",
 		"test:delete-account": "node --experimental-strip-types --test scripts/test-delete-account.mjs",

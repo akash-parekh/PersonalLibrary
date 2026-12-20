@@ -1,0 +1,334 @@
+// Run against a local production preview. Auth, storage and catalogue calls are fixtures.
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
+const { chromium } = await import(
+	process.env.PLAYWRIGHT_MODULE || "playwright"
+);
+const site = "http://127.0.0.1:" + (process.env.PREVIEW_PORT || 4173);
+const output = process.env.GALLERY_PREVIEWS;
+if (output) await mkdir(output, { recursive: true });
+const user = { id: crypto.randomUUID(), email: "reader@example.com" };
+const titles = [
+	"Amber Sky",
+	"Blue Hour",
+	"Cypress",
+	"Driftwood",
+	"Evenfall",
+	"First Snow",
+	"Glass Lake",
+	"High Tide",
+	"In Transit",
+	"Juniper",
+	"Kindred",
+	"Lost Seas",
+];
+const authors = [
+	"Mina Hart",
+	"Leon Yu",
+	"Nina Ray",
+	"Alex Bell",
+	"Mira West",
+	"Rowan Vale",
+];
+const seedBooks = titles.map((title, n) => ({
+	id: crypto.randomUUID(),
+	title,
+	author: authors[n % 6],
+	ownership: n < 6 ? "Owned" : "Want to Buy",
+	reading: [
+		"Reading",
+		"Read",
+		"Want to Read",
+		"Reading",
+		"On Hold",
+		"Untracked",
+	][n % 6],
+	priority: n === 7 ? "High" : "Normal",
+	created_at: new Date().toISOString(),
+	version: 1,
+	genre:
+		n === 0
+			? "Fantasy, Fiction; Fantasy, Art, Design, History, Mystery"
+			: n === 1
+				? "fantasy; Fiction"
+				: "Fiction",
+	series: "",
+	notes: "",
+	rating: null,
+	total_pages: 200,
+	progress: n % 3 === 0 ? 85 : null,
+	progress_unit: "pages",
+	cover:
+		n === 5 ? null : { source: "Upload", path: user.id + "/" + n + ".png" },
+}));
+const docs = seedBooks.map(({ title, author }, n) => ({
+	key: "/works/OL" + (n + 1) + "W",
+	title: title + " II",
+	author_name: [author],
+	cover_i: n === 4 ? -1 : n + 1,
+	ratings_average: 4.7 - n / 20,
+	ratings_count: 800 - n * 36,
+}));
+function jacket(n, publicCover) {
+	const color = [
+		"#b34b2d",
+		"#203c64",
+		"#174a41",
+		"#5f4640",
+		"#4e3457",
+		"#436473",
+	][n % 6];
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="450" viewBox="0 0 300 450"><rect width="300" height="450" fill="${color}"/><circle cx="${80 + (n % 4) * 46}" cy="232" r="71" fill="#f2cd86"/><path fill="#e1eee5" opacity=".6" d="M0 300L90 ${172 + (n % 5) * 25} 240 301 300 257V450H0Z"/><path fill="#0f222b" d="M0 308 Q110 ${365 - (n % 4) * 39} 300 268V450H0Z"/><g text-anchor="middle" x="150" fill="white"><text x="150" y="87" font-size="38" font-family="Georgia">${titles[n]}${publicCover ? " II" : ""}</text><text x="150" y="402" font-size="17" letter-spacing="3">${authors[n % 6].toUpperCase()}</text></g></svg>`;
+}
+const browser = await chromium.launch({ channel: "chrome" });
+try {
+	for (const theme of ["light", "dark"]) {
+		const wishes = [];
+		const books = structuredClone(seedBooks);
+		const page = await browser.newPage({
+			colorScheme: theme,
+			serviceWorkers: "block",
+		});
+		page.setDefaultTimeout(9000);
+		const errors = [];
+		page.on("pageerror", (e) => errors.push(e.message));
+		await page.route("**/*", async (route) => {
+			const req = route.request(),
+				u = new URL(req.url()),
+				path = u.pathname;
+			if (u.origin === site) return route.continue();
+			const json = (data) => route.fulfill({ json: data });
+			if (u.hostname === "openlibrary.org") {
+				assert.ok(u.searchParams.get("fields").split(",").includes("cover_i"));
+				return json({ docs });
+			}
+			if (
+				u.hostname === "covers.openlibrary.org" ||
+				path.includes("/book-covers/")
+			) {
+				const n =
+					u.hostname === "covers.openlibrary.org"
+						? Number(path.match(/(\d+)-M/)[1]) - 1
+						: Number(path.match(/(\d+)\.png/)[1]);
+				if (n === 1) await new Promise((resolve) => setTimeout(resolve, 150));
+				if (n === 2) return route.fulfill({ status: 404, body: "" });
+				return route.fulfill({
+					contentType: "image/svg+xml",
+					body: jacket(n, u.hostname === "covers.openlibrary.org"),
+				});
+			}
+			if (path.endsWith("/token"))
+				return json({
+					user,
+					access_token: "fixture",
+					refresh_token: "fixture",
+					expires_in: 3600,
+					token_type: "bearer",
+				});
+			if (path.endsWith("/user")) return json(user);
+			if (path.endsWith("/metadata-lookup"))
+				return json({
+					warnings: [],
+					results: [
+						{
+							title: "Saltwind",
+							author: "Eli Rose",
+							source: "Hardcover",
+							id: "2",
+							url: "https://hardcover.app/books/2/editions",
+							isbn: "9780306406157",
+							series: "",
+							genre: "",
+							totalPages: "",
+							format: "",
+							published: "",
+							publisher: "",
+						},
+						{
+							title: "Saltwind",
+							author: "Eli Rose",
+							source: "Hardcover",
+							id: "3",
+							url: "https://hardcover.app/books/2/editions",
+							isbn: "9780140328721",
+							series: "",
+							genre: "",
+							totalPages: "",
+							format: "Paperback",
+							published: "",
+							publisher: "",
+						},
+					],
+				});
+			if (path.endsWith("/series_wishes")) {
+				if (req.method() === "POST")
+					wishes.push({
+						...req.postDataJSON(),
+						id: crypto.randomUUID(),
+						version: 1,
+					});
+				return json(wishes);
+			}
+			if (path.endsWith("/books")) {
+				if (req.method() === "POST") {
+					const payload = req.postDataJSON();
+					const book = {
+						...payload,
+						id: crypto.randomUUID(),
+						version: 1,
+						created_at: new Date().toISOString(),
+					};
+					books.push(book);
+					return json([book]);
+				}
+				if (req.method() === "PATCH") {
+					const book = books.find(
+						(b) => "eq." + b.id === u.searchParams.get("id"),
+					);
+					Object.assign(book, req.postDataJSON(), {
+						version: book.version + 1,
+					});
+					return json([book]);
+				}
+				return json(
+					u.searchParams.get("archived_at") === "not.is.null" ? [] : books,
+				);
+			}
+			return json([]);
+		});
+		const button = (name) =>
+			page.getByRole("button", { name, exact: true }).first();
+		await page.goto(site + "/library");
+		await page.locator("[name=email]").fill(user.email);
+		await page.locator("[name=password]").fill("fixture-password");
+		await button("Sign in").click();
+		await button("Insights").waitFor();
+		for (const tab of ["Home", "Library", "Discover", "Wishlist"]) {
+			await page.getByRole("link", { name: tab, exact: true }).click();
+			await page
+				.getByRole("heading", { level: 1, name: tab, exact: true })
+				.waitFor();
+			await page.locator("article h3").first().waitFor();
+			await page.waitForFunction(
+				() => document.querySelector("article img")?.naturalWidth > 0,
+			);
+			for (const width of [320, 412, 1024, 1440]) {
+				await page.setViewportSize({
+					width,
+					height: width === 412 ? 892 : 1024,
+				});
+				for (const scale of [100, 200]) {
+					await page.evaluate(
+						(s) => (document.documentElement.style.fontSize = s + "%"),
+						scale,
+					);
+					await page.evaluate(() => document.fonts.ready);
+					const [overflow, ratio] = await page.evaluate(() => {
+						const cover = document
+							.querySelector("article img")
+							.parentElement.getBoundingClientRect();
+						return [
+							document.documentElement.scrollWidth - innerWidth,
+							cover.width / cover.height,
+						];
+					});
+					assert.ok(
+						overflow <= 1 && Math.abs(ratio - 2 / 3) < 0.01,
+						JSON.stringify({ theme, tab, width, scale, overflow, ratio }),
+					);
+					if (output && scale === 100 && [1440, 412].includes(width)) {
+						await page.waitForTimeout(200);
+						await page.screenshot({
+							path: join(output, tab + "-" + theme + "-" + width + ".png"),
+						});
+					}
+				}
+			}
+			await page.evaluate(
+				() => (document.documentElement.style.fontSize = "100%"),
+			);
+			if (tab === "Library") {
+				await page.locator('[data-placeholder="Cypress"]').waitFor();
+				await page.locator('[data-placeholder="First Snow"]').waitFor();
+				assert.equal(
+					await page.locator("article progress").first().getAttribute("value"),
+					"43",
+				);
+				await button("Filters").click();
+				await button("Fantasy (2)").click();
+				assert.equal(await page.locator("article").count(), 2);
+				await page.getByText("All genres (6)").click();
+				await page.getByLabel("Find a genre").fill("myst");
+				await button("Mystery (1)").click();
+				assert.equal(await page.locator("article").count(), 1);
+				await button("Mystery (1)").click();
+				await button("Filters").click();
+				await button("List view").click();
+				await button("Grid view").click();
+				await button("Log status for Amber Sky").click();
+				await page.getByRole("dialog").waitFor();
+				await page.keyboard.press("Escape");
+			}
+			if (tab === "Discover") {
+				await page.locator('[data-placeholder="Cypress II"]').waitFor();
+				await page.locator('[data-placeholder="Evenfall II"]').waitFor();
+				await button("Show more").click();
+				assert.equal(await page.locator("article").count(), 12);
+				await button("Show less").click();
+				assert.equal(await page.locator("article").count(), 10);
+				assert.equal(
+					await page
+						.getByRole("region", { name: "Recommendations" })
+						.locator("article")
+						.count(),
+					4,
+				);
+				await button("Search books ↓").click();
+				assert.equal(await page.locator("#catalogue input:focus").count(), 1);
+				await page.locator("#catalogue input").fill("Farseer Triology");
+				await button("Search").click();
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page.getByText("Save a series to Wishlist").click();
+				await page.getByLabel("Series name").fill("Farseer Trilogy");
+				await button("Save series").click();
+				await page.getByText(/Already on your/).waitFor();
+				assert.equal(wishes.length, 1);
+				const selector = page.getByLabel("Choose edition of Saltwind");
+				assert.equal(await page.locator("#catalogue article").count(), 1);
+				await selector.selectOption("1");
+				await page.getByText(/ISBN 9780140328721/).waitFor();
+				await button("Save to wishlist").click();
+				await page.getByText("Added Saltwind to your wishlist.").waitFor();
+				assert.equal(books.at(-1).ownership, "Want to Buy");
+				assert.equal(books.at(-1).isbn, "9780140328721");
+				await button("Find editions").click();
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page
+					.getByRole("button", { name: /Review edition/ })
+					.first()
+					.click();
+				await page
+					.getByRole("heading", { name: "Review this edition" })
+					.waitFor();
+			}
+			if (tab === "Wishlist") {
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await button("Series (1)").click();
+				await page.getByLabel("Priority for Farseer Trilogy").waitFor();
+				await button("Books (7)").click();
+				await page.getByLabel("Purchase priority").selectOption("High");
+				assert.equal(await page.locator("article").count(), 1);
+				await button("Mark as owned").click();
+				await button("Undo").click();
+				await page.getByRole("heading", { name: "High Tide" }).waitFor();
+			}
+			console.log(theme, tab, "passed");
+		}
+		assert.deepEqual(errors, []);
+		await page.close();
+	}
+} finally {
+	await browser.close();
+}

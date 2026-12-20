@@ -132,3 +132,32 @@ test("cover replacement is explicit and keeps its own source on later refresh", 
 	assert.equal(refreshed.cover.id, "1");
 	assert.equal(refreshed.metadata.id, "2");
 });
+
+import { editionGroups } from "../src/features/metadata/edition-groups.ts";
+
+test("group matching editions without merging other authors or anonymous titles", () => {
+	const first = {
+		...candidate,
+		title: "Assassin’s Apprentice",
+		author: "Robin Hobb",
+	};
+	const second = {
+		...first,
+		id: "b",
+		title: "  ASSASSIN'S  apprentice ",
+		isbn: "9780140328721",
+	};
+	const groups = editionGroups([
+		first,
+		second,
+		first,
+		{ ...first, id: "c", author: "Other" },
+		{ ...first, id: "d", author: "" },
+		{ ...first, id: "e", author: "" },
+	]);
+	assert.deepEqual(
+		groups.map((g) => g.length),
+		[2, 1, 1, 1],
+	);
+	assert.equal(groups[0][1].isbn, second.isbn);
+});

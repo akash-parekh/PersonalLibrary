@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 
 const endpoint =
-	"https://openlibrary.org/search.json?q=ratings_count%3A%5B150%20TO%20*%5D&sort=rating&fields=key,title,author_name,ratings_average,ratings_count&limit=40";
+	"https://openlibrary.org/search.json?q=ratings_count%3A%5B150%20TO%20*%5D&sort=rating&fields=key,title,author_name,subject,cover_i,ratings_average,ratings_count&limit=100";
 const cacheKey = "folio:open-library:top-rated:v1";
 
-type Work = {
+export type Work = {
+	subject?: string[];
 	key: string;
+	cover_i?: number;
 	title: string;
 	author_name: string[];
 	ratings_average: number;
@@ -16,7 +18,7 @@ type Feed = { updated: number; works: Work[] };
 function parseWorks(value: unknown): Work[] {
 	if (!Array.isArray(value)) return [];
 	const works: Work[] = [];
-	for (const row of value.slice(0, 40)) {
+	for (const row of value.slice(0, 100)) {
 		if (
 			typeof row?.key !== "string" ||
 			!/^\/works\/OL\d+W$/.test(row.key) ||
@@ -32,7 +34,21 @@ function parseWorks(value: unknown): Work[] {
 		)
 			continue;
 		const { key, title, author_name, ratings_average, ratings_count } = row;
-		works.push({ key, title, author_name, ratings_average, ratings_count });
+		const cover_i =
+			Number.isSafeInteger(row.cover_i) && row.cover_i > 0
+				? row.cover_i
+				: undefined;
+		works.push({
+			subject: Array.isArray(row.subject)
+				? row.subject.filter((v: unknown) => typeof v === "string").slice(0, 80)
+				: [],
+			key,
+			title,
+			author_name,
+			cover_i,
+			ratings_average,
+			ratings_count,
+		});
 	}
 	return works;
 }

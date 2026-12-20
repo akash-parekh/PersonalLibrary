@@ -24,9 +24,9 @@
 	justify-content: center;
 	gap: var(--space-1);
 
-	min-width: 4rem;
+	min-width: var(--touch-target-min);
 	min-height: var(--touch-target-min);
-	padding: var(--space-1) var(--space-2);
+	padding: var(--space-1);
 
 	color: var(--color-text-secondary);
 	text-decoration: none;
@@ -67,7 +67,8 @@
 }
 
 .navLink[aria-current="page"] .iconContainer {
-	background-color: var(--color-accent-subtle);
+	background-color: var(--color-accent);
+	color: var(--color-on-accent);
 }
 
 .navLink[aria-current="page"] .label {
@@ -83,7 +84,7 @@
 		color: var(--color-accent);
 	}
 
-	.navLink:hover .iconContainer {
+	.navLink:not([aria-current]):hover .iconContainer {
 		background-color: var(--color-accent-subtle);
 	}
 }

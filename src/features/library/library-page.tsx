@@ -1,9 +1,16 @@
-import { LayoutGrid, List, SlidersHorizontal, X } from "lucide-react";
+import {
+	LayoutGrid,
+	List,
+	PanelRight,
+	SlidersHorizontal,
+	X,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ownershipOptions, readingOptions } from "./book-model";
+import { LibraryInsights } from "./components/library-insights";
 import {
 	BookGallery,
 	EmptyState,
@@ -11,6 +18,7 @@ import {
 	SessionNotice,
 } from "./components/library-ui";
 import styles from "./components/library-ui.module.css";
+import { genreOptions, genreTags } from "./genres";
 import { useLibrary } from "./library-context";
 
 const sortLabels: Record<string, string> = {
@@ -18,6 +26,8 @@ const sortLabels: Record<string, string> = {
 	author: "Author A–Z",
 	recent: "Recently added",
 };
+
+const insightsKey = "folio-library-insights";
 
 export default function LibraryPage() {
 	const { books, collection } = useLibrary();
@@ -28,6 +38,21 @@ export default function LibraryPage() {
 	const [sort, setSort] = useState("title");
 	const [list, setList] = useState(false);
 	const [open, setOpen] = useState(false);
+	const [insights, setInsights] = useState(() => {
+		try {
+			return localStorage.getItem(insightsKey) === "open";
+		} catch {
+			return false;
+		}
+	});
+	function toggleInsights() {
+		setInsights(!insights);
+		try {
+			localStorage.setItem(insightsKey, insights ? "closed" : "open");
+		} catch {
+			// The toggle still works when device storage is unavailable.
+		}
+	}
 	const toggle = useRef<HTMLButtonElement>(null);
 	const panelFilterCount = [reading, genre].filter(Boolean).length;
 	const activeTokens = [
@@ -56,18 +81,20 @@ export default function LibraryPage() {
 		label: string;
 		clear: () => void;
 	}[];
-	const genres = [
-		...new Set(books.map((book) => book.genre).filter(Boolean)),
-	].sort();
+	const genres = genreOptions(books);
+	const [genreSearch, setGenreSearch] = useState("");
+	const matching = genres.filter(({ label }) =>
+		label.toLowerCase().includes(genreSearch.trim().toLowerCase()),
+	);
 	const shown = books
 		.filter(
 			(book) =>
-				`${book.title} ${book.author} ${book.isbn}`
+				`${book.title} ${book.author} ${book.series} ${book.isbn}`
 					.toLowerCase()
 					.includes(query.trim().toLowerCase()) &&
 				(!ownership || book.ownership === ownership) &&
 				(!reading || book.reading === reading) &&
-				(!genre || book.genre === genre),
+				(!genre || genreTags(book.genre).has(genre.toLowerCase())),
 		)
 		.sort((a, b) =>
 			sort === "recent"
@@ -81,6 +108,7 @@ export default function LibraryPage() {
 		setOwnership("");
 		setReading("");
 		setGenre("");
+		setGenreSearch("");
 	}
 	return (
 		<div className={styles.page + " " + styles.shelfPage}>
@@ -114,7 +142,7 @@ export default function LibraryPage() {
 								type="search"
 								value={query}
 								onChange={(event) => setQuery(event.target.value)}
-								placeholder="Title, author or ISBN"
+								placeholder="Title, author, series or ISBN"
 							/>
 						</label>
 						<label className={styles.field + " " + styles.sortField}>
@@ -219,30 +247,73 @@ export default function LibraryPage() {
 								))}
 							</select>
 						</label>
-						<label className={styles.field}>
-							Genre
-							<select
-								className={styles.control}
-								value={genre}
-								onChange={(event) => setGenre(event.target.value)}
-							>
-								<option value="">All genres</option>
-								{genres.map((option) => (
-									<option key={option}>{option}</option>
-								))}
-							</select>
-						</label>
+						{genres.length > 0 && (
+							<div className={styles.field}>
+								<span>Genre</span>
+								<div className={styles.actions}>
+									{genres.slice(0, 4).map(({ label, count }) => (
+										<Button
+											key={label}
+											size="sm"
+											variant={genre === label ? "primary" : "secondary"}
+											aria-pressed={genre === label}
+											onClick={() => setGenre(genre === label ? "" : label)}
+										>
+											{label} ({count})
+										</Button>
+									))}
+								</div>
+								{genres.length > 4 && (
+									<details className={styles.genrePicker}>
+										<summary>All genres ({genres.length})</summary>
+										<input
+											aria-label="Find a genre"
+											type="search"
+											placeholder="Find a genre"
+											className={styles.control}
+											value={genreSearch}
+											onChange={(event) => setGenreSearch(event.target.value)}
+										/>
+										<div>
+											{matching.map(({ label, count }) => (
+												<Button
+													key={label}
+													variant={genre === label ? "secondary" : "ghost"}
+													aria-pressed={genre === label}
+													onClick={() => setGenre(genre === label ? "" : label)}
+												>
+													{label} ({count})
+												</Button>
+											))}
+											{!matching.length && <p>No matching genres.</p>}
+										</div>
+									</details>
+								)}
+							</div>
+						)}
 					</div>
 					<div className={styles.resultLine}>
 						<p role="status">
 							{shown.length} of {books.length}{" "}
 							{books.length === 1 ? "book" : "books"} · {sortLabels[sort]}
 						</p>
-						{activeTokens.length > 0 && (
-							<Button variant="ghost" size="sm" onClick={clearFilters}>
-								Clear all
+						<div className={styles.actions}>
+							<Button
+								variant="ghost"
+								size="sm"
+								startIcon={<PanelRight aria-hidden="true" />}
+								aria-controls="library-insights"
+								aria-expanded={insights}
+								onClick={toggleInsights}
+							>
+								Insights
 							</Button>
-						)}
+							{activeTokens.length > 0 && (
+								<Button variant="ghost" size="sm" onClick={clearFilters}>
+									Clear all
+								</Button>
+							)}
+						</div>
 					</div>
 					{activeTokens.length > 0 && (
 						<div className={styles.filterTokens} aria-label="Active filters">
@@ -260,17 +331,30 @@ export default function LibraryPage() {
 							))}
 						</div>
 					)}
-					{shown.length > 0 ? (
-						<BookGallery books={shown} list={list} dense />
-					) : (
-						<EmptyState
-							title="No books match your search"
-							actions={<Button onClick={clearFilters}>Clear filters</Button>}
+					<div className={styles.shelfLayout}>
+						<div
+							id="library-insights"
+							hidden={!insights}
+							className={styles.insights}
 						>
-							Try a different search or clear the active filters. Your saved
-							books are all still here.
-						</EmptyState>
-					)}
+							{insights && <LibraryInsights />}
+						</div>
+						<div className={styles.shelfResults}>
+							{shown.length > 0 ? (
+								<BookGallery books={shown} list={list} dense />
+							) : (
+								<EmptyState
+									title="No books match your search"
+									actions={
+										<Button onClick={clearFilters}>Clear filters</Button>
+									}
+								>
+									Try a different search or clear the active filters. Your saved
+									books are all still here.
+								</EmptyState>
+							)}
+						</div>
+					</div>
 				</>
 			)}
 		</div>

@@ -6,7 +6,7 @@ import { useOnlineStatus } from "@/components/shared/page-state/use-online-statu
 import { useAuth } from "@/features/auth/auth-context";
 import { cachedCover } from "@/offline/snapshot";
 import { providerImage } from "../../../../supabase/functions/metadata-lookup/providers";
-import type { Book } from "../book-model";
+import { type Book, progressPercent } from "../book-model";
 import { useLibrary, useOptionalLibrary } from "../library-context";
 import { ArchiveBookAction } from "./archive-dialog";
 import styles from "./library-ui.module.css";
@@ -97,6 +97,8 @@ function CoverContent({
 	return (
 		<div
 			className={styles.cover}
+			data-placeholder={fallback && compact ? book.title : undefined}
+			data-tone={fallback && compact ? book.title.length % 4 : undefined}
 			style={compact ? { justifyContent: "center" } : undefined}
 			role={decorative ? undefined : "img"}
 			aria-hidden={decorative || undefined}
@@ -206,7 +208,7 @@ function LocalCover(props: BookCoverProps) {
 				className={styles.cover}
 				aria-hidden={props.decorative}
 			>
-				Loading cover…
+				<span className={styles.coverLoading}>Loading cover…</span>
 			</div>
 		);
 	return <CoverContent key={src} {...props} src={src} />;
@@ -265,70 +267,124 @@ export function BookBadges({
 		</div>
 	);
 }
-export function BookGallery({
-	books,
+/** One container-query grid for saved books, public works and editions. */
+export function BookGrid({
+	children,
 	list = false,
-	dense = false,
+	dense = true,
 }: {
-	books: Book[];
+	children: ReactNode;
 	list?: boolean;
 	dense?: boolean;
 }) {
-	const library = useOptionalLibrary();
 	return (
 		<div className={styles.galleryContainer}>
 			<div
 				className={
 					list
 						? styles.list
-						: `${styles.gallery} ${dense ? styles.denseGallery : ""}`
+						: [styles.gallery, dense && styles.denseGallery]
+								.filter(Boolean)
+								.join(" ")
 				}
 			>
-				{books.map((book) => (
-					<div key={book.id} className={styles.cardShell}>
-						<Link to={`/library/${book.id}`} className={styles.card}>
-							<BookCover book={book} compact decorative />
-							<h3>{book.title}</h3>
-							{book.author && <p className={styles.muted}>{book.author}</p>}
-							<BookBadges book={book} />
-						</Link>
-						{library && (
-							<div className={styles.cardActions}>
-								<QuickLogButton book={book} />
-								{list && library.collection && (
-									<ArchiveBookAction book={book} />
-								)}
-							</div>
-						)}
-					</div>
-				))}
+				{children}
 			</div>
 		</div>
 	);
 }
 
-export function BookRow({
-	book,
-	children,
+export function BookGridSkeleton() {
+	return (
+		<div aria-hidden="true">
+			<BookGrid>
+				{[0, 1, 2, 3, 4, 5].map((index) => (
+					<div key={index} className={styles.skeletonCard}>
+						<div className={styles.skeletonCover} />
+						<div className={styles.skeletonLine} />
+						<div
+							className={styles.skeletonLineShort + " " + styles.skeletonLine}
+						/>
+					</div>
+				))}
+			</BookGrid>
+		</div>
+	);
+}
+
+export function BookFace({ book, src }: Pick<BookCoverProps, "book" | "src">) {
+	return (
+		<>
+			<BookCover book={book} src={src} compact decorative />
+			<h3>{book.title}</h3>
+			{book.author && <p className={styles.muted}>{book.author}</p>}
+		</>
+	);
+}
+
+function ShelfStatus({ book }: { book: Book }) {
+	const reading = book.reading !== "Untracked";
+	const percent =
+		book.reading === "Reading"
+			? progressPercent(book.progress, book.progressUnit, book.totalPages)
+			: null;
+	const label = reading ? book.reading : book.ownership;
+	return (
+		<div className={styles.shelfStatus}>
+			<span
+				className={styles.badge}
+				data-kind={reading ? "reading" : "ownership"}
+				data-value={label}
+			>
+				{label}
+				{percent !== null && " · " + percent + "%"}
+			</span>
+			{percent !== null && (
+				<progress
+					aria-label={"Reading progress for " + book.title}
+					max={100}
+					value={percent}
+				/>
+			)}
+		</div>
+	);
+}
+
+export function BookGallery({
+	books,
+	list = false,
+	dense = true,
+	renderWishlistAction,
 }: {
-	book: Book;
-	children: ReactNode;
+	books: Book[];
+	list?: boolean;
+	dense?: boolean;
+	renderWishlistAction?: (book: Book) => ReactNode;
 }) {
 	const library = useOptionalLibrary();
 	return (
-		<article className={styles.bookRow}>
-			<Link to={"/library/" + book.id} className={styles.card}>
-				<BookCover book={book} compact decorative />
-				<div>
-					<h3>{book.title}</h3>
-					{book.author && <p className={styles.muted}>{book.author}</p>}
-					<BookBadges book={book} />
-				</div>
-			</Link>
-			<div className={styles.bookRowControls}>
-				{library && <QuickLogButton book={book} />}
-				{children}
-			</div>
-		</article>
+		<BookGrid list={list} dense={dense}>
+			{books.map((book) => (
+				<article key={book.id} className={styles.cardShell}>
+					<Link to={`/library/${book.id}`} className={styles.card}>
+						<BookFace book={book} />
+						{list && <BookBadges book={book} />}
+					</Link>
+					<div className={styles.cardActions}>
+						{!list &&
+							(renderWishlistAction ? (
+								<span className={styles.badge} data-priority={book.priority}>
+									{book.priority} priority
+								</span>
+							) : (
+								<ShelfStatus book={book} />
+							))}
+						{library && <QuickLogButton book={book} />}
+						{list && library?.collection && <ArchiveBookAction book={book} />}
+					</div>
+					{renderWishlistAction?.(book)}
+				</article>
+			))}
+		</BookGrid>
 	);
 }

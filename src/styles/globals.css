@@ -38,12 +38,14 @@ h1,
 h2,
 h3 {
 	font-family: var(--font-serif);
-	font-weight: var(--font-normal);
-	line-height: var(--leading-heading);
+	font-weight: var(--font-semibold);
+	line-height: var(--leading-tight);
+	letter-spacing: var(--tracking-tight);
 }
 
 h1 {
-	font-size: var(--text-display);
+	font-size: clamp(var(--text-3xl), 1.5rem + 2vw, var(--text-display));
+	font-weight: var(--font-bold);
 }
 
 h2 {
