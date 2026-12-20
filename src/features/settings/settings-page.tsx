@@ -97,7 +97,7 @@ export default function SettingsPage() {
 	}
 	return (
 		<div className={styles.page}>
-			<PageHeader title="Settings" add={false} />
+			<PageHeader scenic title="Settings" add={false} />
 
 			<section className={styles.panel} aria-labelledby="appearance-heading">
 				<h2 id="appearance-heading">Appearance</h2>

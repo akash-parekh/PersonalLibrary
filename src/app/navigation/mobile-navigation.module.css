@@ -28,7 +28,7 @@
 	min-height: var(--touch-target-min);
 	padding: var(--space-1);
 
-	color: var(--color-text-secondary);
+	color: #dfefe5;
 	text-decoration: none;
 	border-radius: var(--radius-md);
 
@@ -63,12 +63,12 @@
 }
 
 .navLink[aria-current="page"] {
-	color: var(--color-accent);
+	color: #a7edc9;
 }
 
 .navLink[aria-current="page"] .iconContainer {
-	background-color: var(--color-accent);
-	color: var(--color-on-accent);
+	background-color: #a7edc9;
+	color: var(--color-forest);
 }
 
 .navLink[aria-current="page"] .label {
@@ -81,10 +81,17 @@
 
 @media (hover: hover) {
 	.navLink:hover {
-		color: var(--color-accent);
+		color: #a7edc9;
 	}
 
 	.navLink:not([aria-current]):hover .iconContainer {
-		background-color: var(--color-accent-subtle);
+		background-color: #ffffff21;
 	}
+}
+
+.navLink:focus-visible {
+	outline-color: var(--color-on-forest);
+}
+.navLink[aria-current="page"] .iconContainer {
+	box-shadow: 0 2px 10px #061c1833;
 }

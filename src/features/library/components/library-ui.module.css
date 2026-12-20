@@ -1174,3 +1174,134 @@ main.account {
 	max-width: 100%;
 	height: auto;
 }
+
+.gallery .seriesCard {
+	padding: 8px 8px 0 0;
+}
+.gallery .seriesCard .cover {
+	box-shadow:
+		3px -3px 0 var(--color-surface),
+		4px -4px 0 var(--color-border),
+		7px -7px 0 var(--color-surface),
+		8px -8px 0 var(--color-border),
+		var(--shadow-sm);
+}
+.gallery .seriesCard h3 {
+	display: block;
+	overflow: visible;
+}
+.gallery .seriesCard .cover[data-placeholder] {
+	outline: 1px solid var(--color-border);
+	outline-offset: -7px;
+	padding: var(--space-4);
+}
+
+.mobileMark {
+	display: none;
+}
+@media (max-width: 839.98px) {
+	.header[data-scenic] {
+		--sky: #ecf3e4;
+		--skyline: linear-gradient(160deg, #daeada, #fff2d1);
+		position: relative;
+		isolation: isolate;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--space-3);
+		align-items: center;
+		padding: var(--space-3) var(--space-4) var(--space-5);
+		border-radius: var(--radius-xl);
+		background:
+			linear-gradient(102deg, var(--sky) 13%, transparent 90%), var(--skyline);
+		box-shadow: inset 0 0 0 1px var(--color-border);
+		overflow: hidden;
+		margin-bottom: var(--space-1);
+	}
+	:global([data-theme="dark"]) .header[data-scenic] {
+		--sky: #10392f;
+		--skyline:
+			radial-gradient(1px 1px at 58% 22%, white, transparent),
+			radial-gradient(1.5px 1.5px at 84% 16%, white, transparent),
+			radial-gradient(1px 1px at 70% 9%, white, transparent),
+			linear-gradient(160deg, #0c2530, #41816e);
+	}
+	.header[data-scenic]::after {
+		content: "";
+		position: absolute;
+		pointer-events: none;
+		z-index: -1;
+		inset: 15% 0 -65%;
+		background:
+			url("../../../app/navigation/mountains.svg") left top / 67% 100% no-repeat;
+		transform: scaleX(-1);
+		mask-image: linear-gradient(80deg, black 24%, transparent 68%);
+	}
+	:global([data-theme="dark"]) .header[data-scenic]::after {
+		filter: brightness(0.77) saturate(1.1) hue-rotate(12deg);
+	}
+	.header[data-scenic] .mobileMark {
+		display: block;
+		min-width: 0;
+	}
+	.header[data-scenic] .actionLink {
+		grid-row: 1;
+		grid-column: 2;
+		gap: var(--space-1);
+		padding: var(--space-2) var(--space-3);
+		min-height: var(--touch-target-min);
+		font-weight: var(--font-semibold);
+		border-radius: 2rem;
+	}
+	.header[data-scenic] > div:not(.mobileMark) {
+		grid-column: 1 / -1;
+		position: relative;
+		isolation: isolate;
+	}
+	.header[data-scenic] h1,
+	.header[data-scenic] p {
+		width: fit-content;
+		max-width: 100%;
+		position: relative;
+		isolation: isolate;
+	}
+	.header[data-scenic] h1::before,
+	.header[data-scenic] p::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: var(--sky);
+		box-shadow: 0 0 18px 12px var(--sky);
+		opacity: 0.88;
+	}
+	.header[data-scenic] p {
+		margin-top: var(--space-1);
+		color: var(--color-text);
+		font-size: var(--text-sm);
+	}
+	.page:has(> .header[data-scenic]) > .notice[data-idle] {
+		display: none;
+	}
+	.goal {
+		background: linear-gradient(
+			125deg,
+			var(--color-accent-subtle),
+			var(--color-surface)
+		);
+		border-color: var(--color-border);
+	}
+	.gallery .cover {
+		box-shadow: 0 4px 10px #071d1926;
+	}
+	@container (max-width: 18rem) {
+		.header[data-scenic] {
+			grid-template-columns: minmax(0, 1fr);
+			padding: var(--space-3);
+		}
+		.header[data-scenic] .actionLink {
+			grid-column: 1;
+			grid-row: auto;
+			justify-self: start;
+		}
+	}
+}

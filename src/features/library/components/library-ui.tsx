@@ -1,6 +1,7 @@
-import { BookOpen } from "lucide-react";
+import { BookOpen, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { FolioBrand } from "@/app/navigation/folio-brand";
 import { supabase } from "@/backend/supabase";
 import { useOnlineStatus } from "@/components/shared/page-state/use-online-status";
 import { useAuth } from "@/features/auth/auth-context";
@@ -15,29 +16,42 @@ export function PageHeader({
 	title,
 	description,
 	add = true,
+	scenic = false,
 }: {
 	title: string;
 	description?: string;
 	add?: boolean;
+	scenic?: boolean;
 }) {
 	return (
-		<header className={styles.header}>
+		<header className={styles.header} data-scenic={scenic || undefined}>
+			{scenic && (
+				<div className={styles.mobileMark}>
+					<FolioBrand />
+				</div>
+			)}
 			<div>
 				<h1>{title}</h1>
 				{description && <p className={styles.muted}>{description}</p>}
 			</div>
 			{add && (
 				<Link className={styles.actionLink} to="/discover">
-					Add book
+					{scenic && <Plus size={17} aria-hidden="true" />}Add book
 				</Link>
 			)}
 		</header>
 	);
 }
 export function SessionNotice() {
-	const { persistent, sync } = useLibrary();
+	const { persistent, sync, drafts } = useLibrary();
 	return (
-		<p className={styles.notice}>
+		<p
+			className={styles.notice}
+			data-idle={
+				(persistent && !sync?.readOnly && !Object.keys(drafts).length) ||
+				undefined
+			}
+		>
 			{sync?.readOnly
 				? "Read-only · Last synced " + new Date(sync.lastSync).toLocaleString()
 				: persistent

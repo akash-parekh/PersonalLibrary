@@ -118,7 +118,7 @@ function SaveSeries({
 				</p>
 				{saved ? (
 					<p role="status">
-						Already on your <Link to="/wishlist">Wishlist</Link>.
+						Already on your <Link to="/wishlist?view=series">Wishlist</Link>.
 					</p>
 				) : (
 					<div className={styles.actions}>

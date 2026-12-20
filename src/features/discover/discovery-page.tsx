@@ -80,7 +80,7 @@ export default function DiscoverPage() {
 	}
 	return (
 		<div className={styles.page}>
-			<PageHeader title="Discover" add={false} />
+			<PageHeader scenic title="Discover" add={false} />
 			<div className={styles.actions}>
 				<Button
 					variant="secondary"

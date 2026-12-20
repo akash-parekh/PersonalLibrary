@@ -53,10 +53,6 @@
 	box-shadow: 0 -4px 18px rgb(12 25 23 / 5%);
 }
 
-.mobileBrand {
-	margin-bottom: var(--space-2);
-}
-
 /* Tablet */
 @media (min-width: 768px) {
 	.main {
@@ -96,7 +92,6 @@
 		padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
 	}
 
-	.mobileBrand,
 	.bottomNavigation {
 		display: none;
 	}
@@ -134,5 +129,18 @@
 			var(--space-4) +
 			env(safe-area-inset-bottom, 0px)
 		);
+	}
+}
+
+@media (max-width: 839.98px) {
+	.bottomNavigation {
+		background: linear-gradient(
+			115deg,
+			var(--color-forest-hover),
+			var(--color-forest) 70%
+		);
+		color: var(--color-on-forest);
+		border-color: #ffffff30;
+		box-shadow: 0 -4px 20px #0b352c24;
 	}
 }

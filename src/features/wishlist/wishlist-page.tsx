@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useOnlineStatus } from "@/components/shared/page-state/use-online-status";
 import { useActionFocus } from "@/components/shared/use-action-focus";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,11 @@ export default function WishlistPage() {
 		priority: string;
 	} | null>(null);
 	const wishes = books.filter((book) => book.ownership === "Want to Buy");
-	const [section, setSection] = useState<"books" | "series" | null>(null);
+	const [params, setParams] = useSearchParams();
+	const section = params.get("view");
+	function setSection(view: string) {
+		setParams({ view }, { replace: true });
+	}
 	const seriesCount = collection?.wishes.length ?? 0;
 	const series = section
 		? section === "series"
@@ -37,7 +41,7 @@ export default function WishlistPage() {
 		);
 	return (
 		<div className={styles.page}>
-			<PageHeader title="Wishlist" add={wishes.length > 0} />
+			<PageHeader scenic title="Wishlist" add={!series && wishes.length > 0} />
 			<SessionNotice />
 			{collection && (
 				<div className={styles.actions} role="group" aria-label="Wishlist view">

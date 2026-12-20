@@ -1,7 +1,6 @@
 import { Suspense, useContext, useEffect, useRef } from "react";
 import { Outlet, useLocation } from "react-router";
 import DesktopSidebar from "@/app/navigation/desktop-sidebar";
-import { FolioBrand } from "@/app/navigation/folio-brand";
 import MobileNavigation from "@/app/navigation/mobile-navigation";
 import { PageErrorBoundary } from "@/components/shared/page-state/PageErrorBoundary";
 import {
@@ -50,11 +49,6 @@ export function AppShell() {
 			</aside>
 
 			<main ref={main} tabIndex={-1} id="main-content" className={styles.main}>
-				{pathname === "/" && (
-					<div className={styles.mobileBrand}>
-						<FolioBrand />
-					</div>
-				)}
 				{!online ? (
 					<OfflineNotice />
 				) : sync?.refreshing ? (

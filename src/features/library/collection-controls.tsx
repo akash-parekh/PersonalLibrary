@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useOnlineStatus } from "@/components/shared/page-state/use-online-status";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
 import { FieldError } from "@/components/ui/field/FieldError";
 import { useSnackbar } from "@/components/ui/snackbar/snackbar-context";
 import { type Book, priorityOptions } from "./book-model";
+import { BookFace, BookGrid } from "./components/library-ui";
 import styles from "./components/library-ui.module.css";
 import { useLibrary } from "./library-context";
 
@@ -134,7 +135,25 @@ export function Archive() {
 	);
 }
 
+function seriesKey(title: string) {
+	return title
+		.normalize("NFKC")
+		.toLowerCase()
+		.replace(/\s+/g, " ")
+		.trim()
+		.replace(/^the /, "")
+		.replace(/&/g, "and");
+}
 export function SeriesWishes() {
+	const { books } = useLibrary();
+	const [adding, setAdding] = useState(false);
+	const toggle = useRef<HTMLButtonElement>(null);
+	const covers = new Map<string, Book>();
+	for (const book of books) {
+		const key = seriesKey(book.series || book.metadata?.series || "");
+		if (key && book.cover && !covers.has(key)) covers.set(key, book);
+	}
+
 	const { collection, disabled, notice, run } = useChanges();
 	const [removeTarget, setRemoveTarget] = useState<{
 		id: string;
@@ -143,102 +162,127 @@ export function SeriesWishes() {
 	if (!collection) return null;
 	const options = priorityOptions.map((p) => <option key={p}>{p}</option>);
 	return (
-		<section className={styles.panel}>
-			<h2>Series wishes ({collection.wishes.length})</h2>
-			<p>
-				Track a whole series without creating individual books.{" "}
-				{collection.wishes.length === 0
-					? "No series wishes yet."
-					: `${collection.wishes.length} series ${
-							collection.wishes.length === 1 ? "wish" : "wishes"
-						} saved.`}
-			</p>
-			{collection.wishes.length === 0 && (
+		<section className={styles.section}>
+			<div className={styles.wishHeading}>
+				<h2>Saved series</h2>
+				<Button
+					ref={toggle}
+					variant="secondary"
+					disabled={disabled}
+					aria-expanded={adding}
+					onClick={() => setAdding(!adding)}
+				>
+					{adding ? "Cancel" : "Add series"}
+				</Button>
+			</div>
+			{!collection.wishes.length && !adding && (
 				<p className={styles.muted}>
-					Add a series title below to track it as one item on your wishlist.
+					Save a whole series here or from Discover. You can add individual
+					books later.
 				</p>
 			)}
-			<form
-				className={styles.section}
-				onSubmit={(e) => {
-					e.preventDefault();
-					const form = e.currentTarget;
-					const data = new FormData(form);
-					void run(async () => {
-						const title = String(data.get("title")).trim();
-						if (!title) throw new Error("Enter a series title.");
-						await collection.addWish(title, String(data.get("priority")));
-						form.reset();
-					}, "Series added.");
-				}}
-			>
-				<div className={styles.fields}>
-					<label className={styles.field}>
-						Series title
-						<input
-							className={styles.control}
-							name="title"
-							required
-							disabled={disabled}
-						/>
-					</label>
-					<label className={styles.field}>
-						Series priority
-						<select
-							name="priority"
-							className={styles.control}
-							defaultValue="Normal"
-							disabled={disabled}
-						>
-							{options}
-						</select>
-					</label>
-				</div>
-				<div className={styles.actions}>
-					<Button type="submit" disabled={disabled}>
-						Add series
-					</Button>
-				</div>
-			</form>
-			{notice}
-			{[...collection.wishes]
-				.sort(
-					(a, b) =>
-						priorityOptions.findIndex((p) => p === a.priority) -
-							priorityOptions.findIndex((p) => p === b.priority) ||
-						a.title.localeCompare(b.title),
-				)
-				.map((wish) => (
-					<div className={styles.actions} key={wish.id}>
+			{adding && (
+				<form
+					className={styles.section}
+					onSubmit={(e) => {
+						e.preventDefault();
+						const form = e.currentTarget;
+						const data = new FormData(form);
+						void run(async () => {
+							const title = String(data.get("title")).trim();
+							if (!title) throw new Error("Enter a series title.");
+							await collection.addWish(title, String(data.get("priority")));
+							setAdding(false);
+							toggle.current?.focus();
+						}, "Series added.");
+					}}
+				>
+					<div className={styles.fields}>
 						<label className={styles.field}>
-							{wish.title}
-							<select
+							Series title
+							<input
 								className={styles.control}
-								aria-label={"Priority for " + wish.title}
+								name="title"
+								required
 								disabled={disabled}
-								value={wish.priority}
-								onChange={(e) =>
-									run(
-										() => collection.changeWish(wish, e.target.value),
-										"Priority updated.",
-									)
-								}
+							/>
+						</label>
+						<label className={styles.field}>
+							Series priority
+							<select
+								name="priority"
+								className={styles.control}
+								defaultValue="Normal"
+								disabled={disabled}
 							>
 								{options}
 							</select>
 						</label>
-						<Button
-							variant="secondary"
-							disabled={disabled}
-							aria-label={"Remove " + wish.title}
-							onClick={() =>
-								setRemoveTarget({ id: wish.id, title: wish.title })
-							}
-						>
-							Remove
+					</div>
+					<div className={styles.actions}>
+						<Button type="submit" disabled={disabled}>
+							Save series
 						</Button>
 					</div>
-				))}
+				</form>
+			)}
+			{notice}
+			{collection.wishes.length > 0 && (
+				<BookGrid>
+					{[...collection.wishes]
+						.sort(
+							(a, b) =>
+								priorityOptions.findIndex((p) => p === a.priority) -
+									priorityOptions.findIndex((p) => p === b.priority) ||
+								a.title.localeCompare(b.title),
+						)
+						.map((wish) => {
+							const book = covers.get(seriesKey(wish.title));
+							return (
+								<article className={styles.cardShell} key={wish.id}>
+									<div className={styles.card + " " + styles.seriesCard}>
+										<BookFace
+											book={{
+												...book,
+												title: wish.title,
+												author: book?.author ?? "",
+											}}
+										/>
+									</div>
+									<div className={styles.shelfActions}>
+										<label className={styles.field}>
+											Priority
+											<select
+												className={styles.control}
+												aria-label={"Priority for " + wish.title}
+												disabled={disabled}
+												value={wish.priority}
+												onChange={(e) =>
+													run(
+														() => collection.changeWish(wish, e.target.value),
+														"Priority updated.",
+													)
+												}
+											>
+												{options}
+											</select>
+										</label>
+										<Button
+											variant="ghost"
+											disabled={disabled}
+											aria-label={"Remove " + wish.title}
+											onClick={() =>
+												setRemoveTarget({ id: wish.id, title: wish.title })
+											}
+										>
+											Remove
+										</Button>
+									</div>
+								</article>
+							);
+						})}
+				</BookGrid>
+			)}
 			{removeTarget && (
 				<ConfirmDialog
 					open

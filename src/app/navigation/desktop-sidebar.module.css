@@ -248,3 +248,22 @@
 		width: 100%;
 	}
 }
+
+@media (max-width: 839.98px) {
+	.brand {
+		gap: var(--space-2);
+	}
+	.brandIcon {
+		width: 2rem;
+		height: 2rem;
+		border-radius: var(--radius-md);
+	}
+	.brandIcon svg {
+		width: 1.25rem;
+		height: 1.25rem;
+	}
+	.brandName {
+		font-size: var(--text-xl);
+		overflow-wrap: anywhere;
+	}
+}

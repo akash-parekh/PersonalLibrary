@@ -54,7 +54,7 @@ const seedBooks = titles.map((title, n) => ({
 			: n === 1
 				? "fantasy; Fiction"
 				: "Fiction",
-	series: "",
+	series: n === 0 ? "The Farseer Trilogy" : "",
 	notes: "",
 	rating: null,
 	total_pages: 200,
@@ -219,6 +219,12 @@ try {
 					width,
 					height: width === 412 ? 892 : 1024,
 				});
+				assert.equal(
+					await page
+						.locator("main header[data-scenic] a[aria-label='Folio home']")
+						.isVisible(),
+					width < 840,
+				);
 				for (const scale of [100, 200]) {
 					await page.evaluate(
 						(s) => (document.documentElement.style.fontSize = s + "%"),
@@ -295,6 +301,10 @@ try {
 				await button("Save series").click();
 				await page.getByText(/Already on your/).waitFor();
 				assert.equal(wishes.length, 1);
+				assert.equal(
+					await page.locator("#catalogue a[href*='view=series']").count(),
+					1,
+				);
 				const selector = page.getByLabel("Choose edition of Saltwind");
 				assert.equal(await page.locator("#catalogue article").count(), 1);
 				await selector.selectOption("1");
@@ -317,6 +327,40 @@ try {
 				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
 				await button("Series (1)").click();
 				await page.getByLabel("Priority for Farseer Trilogy").waitFor();
+				await page.locator("article img").first().waitFor();
+				assert.equal(await page.getByLabel("Series title").count(), 0);
+				await button("Add series").click();
+				await page
+					.getByLabel("Series title")
+					.fill("Percy Jackson and The Olympians");
+				await button("Save series").click();
+				await page
+					.locator('[data-placeholder="Percy Jackson and The Olympians"]')
+					.waitFor();
+				assert.equal(await page.locator("article").count(), 2);
+				for (const width of [1440, 412, 320]) {
+					await page.setViewportSize({ width, height: 920 });
+					await page.evaluate(() => document.fonts.ready);
+					assert.ok(
+						await page.evaluate(
+							() => document.documentElement.scrollWidth <= innerWidth + 1,
+						),
+					);
+					assert.equal(
+						await page
+							.getByRole("heading", { level: 1, name: "Wishlist" })
+							.count(),
+						1,
+					);
+					await page.waitForTimeout(200);
+					if (output && width !== 320)
+						await page.screenshot({
+							path: join(output, "Series-" + theme + "-" + width + ".png"),
+						});
+				}
+				await button("Remove Farseer Trilogy").click();
+				await page.getByRole("dialog").waitFor();
+				await page.keyboard.press("Escape");
 				await button("Books (7)").click();
 				await page.getByLabel("Purchase priority").selectOption("High");
 				assert.equal(await page.locator("article").count(), 1);

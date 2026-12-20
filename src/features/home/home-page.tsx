@@ -50,6 +50,7 @@ export default function HomePage() {
 	return (
 		<div className={styles.page}>
 			<PageHeader
+				scenic
 				title="Home"
 				description="Your reading room"
 				add={books.length > 0}
