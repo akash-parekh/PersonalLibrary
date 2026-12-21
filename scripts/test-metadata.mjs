@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+	diversifyCandidates,
 	googleCandidates,
 	hardcoverCandidates,
 	isbn,
 	languageName,
 	lookup,
+	SEARCH_PAGE_SIZE,
 } from "../supabase/functions/metadata-lookup/providers.ts";
 
 const edition = {
@@ -240,6 +242,102 @@ test("genre/series mapping uses explicit public provider fields", () => {
 	});
 	assert.equal(g.genre, "Fiction");
 	assert.equal(g.series, "");
+});
+test("catalogue results lead with works before alternate editions and cap editions", () => {
+	const base = hardcoverCandidates(hard)[0];
+	const book = (id, title) => ({
+		...base,
+		id,
+		title,
+		author: "Writer",
+		isbn: "",
+	});
+	const ordered = diversifyCandidates(
+		[
+			book("1", "A"),
+			book("2", "A"),
+			book("3", "B"),
+			book("4", "A"),
+			book("5", "A"),
+			book("6", "A"),
+			book("7", "B"),
+			book("8", "C"),
+		],
+		10,
+	);
+	assert.deepEqual(
+		ordered.map((item) => item.id),
+		["1", "3", "8", "2", "4", "5", "7"],
+	);
+});
+test("Hardcover search pagination requests a bounded work page and reports more", async () => {
+	const calls = [];
+	const ids = Array.from({ length: SEARCH_PAGE_SIZE }, (_, n) => n + 2);
+	const editions = ids.map((id, n) => ({
+		...edition,
+		id,
+		book_id: id,
+		title: "Work " + n,
+		isbn_13: "",
+		book: { contributions: [{ author: { name: "Writer" } }] },
+	}));
+	const result = await lookup(
+		"Writer",
+		{ hardcover: "secret" },
+		async (_url, init) => {
+			calls.push(JSON.parse(init.body));
+			return response(
+				calls.length === 1
+					? { data: { search: { ids } } }
+					: { data: { editions } },
+			);
+		},
+		undefined,
+		{ page: 2 },
+	);
+	assert.equal(calls.length, 2);
+	assert.equal(calls[0].variables.page, 3);
+	assert.equal(calls[0].variables.perPage, SEARCH_PAGE_SIZE);
+	assert.equal(result.results.length, SEARCH_PAGE_SIZE);
+	assert.equal(result.hasMore, true);
+});
+test("Google Books search pagination requests the next start index", async () => {
+	const urls = [];
+	const items = Array.from({ length: 40 }, (_, n) => ({
+		id: "google-" + n,
+		volumeInfo: { title: "Result " + n },
+	}));
+	const result = await lookup(
+		"Writer",
+		{ google: "key" },
+		async (url) => {
+			urls.push(new URL(String(url)));
+			return response({ items });
+		},
+		undefined,
+		{ page: 1 },
+	);
+	assert.equal(urls[0].searchParams.get("maxResults"), "40");
+	assert.equal(urls[0].searchParams.get("startIndex"), "40");
+	assert.equal(result.results.length, 40);
+	assert.equal(result.hasMore, true);
+});
+test("later empty Hardcover pages end pagination without fallback duplication", async () => {
+	let calls = 0;
+	const result = await lookup(
+		"Writer",
+		{ hardcover: "secret", google: "key" },
+		async (url) => {
+			calls++;
+			assert.ok(String(url).includes("api.hardcover.app"));
+			return response({ data: { search: { ids: [] } } });
+		},
+		undefined,
+		{ page: 1 },
+	);
+	assert.equal(calls, 1);
+	assert.equal(result.results.length, 0);
+	assert.equal(result.hasMore, false);
 });
 test("cover mapping upgrades Google links and rejects unexpected hosts, keys and mismatched IDs", () => {
 	const image = (thumbnail) =>

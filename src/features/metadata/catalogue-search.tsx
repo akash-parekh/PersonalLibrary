@@ -33,14 +33,18 @@ import {
 	reviewedMetadata,
 } from "./metadata-review";
 import { MetadataSource } from "./metadata-source";
-export type LookupResult = { results: Candidate[]; warnings: string[] };
-async function searchCatalogue(query: string): Promise<LookupResult> {
+export type LookupResult = {
+	results: Candidate[];
+	warnings: string[];
+	hasMore?: boolean;
+};
+async function searchCatalogue(query: string, page = 0): Promise<LookupResult> {
 	if (!supabase)
 		throw new Error(
 			"Connect an account to search. Manual entry remains available.",
 		);
 	const { data, error } = await supabase.functions.invoke("metadata-lookup", {
-		body: { query },
+		body: { query, ...(page > 0 ? { page } : {}) },
 	});
 	if (error) {
 		let message =
@@ -186,6 +190,9 @@ export function CatalogueSearch({
 	const [editions, setEditions] = useState<Record<string, number>>({});
 	const [results, setResults] = useState<Candidate[][]>([]);
 	const [searched, setSearched] = useState(false);
+	const [page, setPage] = useState(0);
+	const [hasMore, setHasMore] = useState(false);
+	const [loadingMore, setLoadingMore] = useState(false);
 	const [message, setMessage] = useState("");
 	const [selected, setSelected] = useState<Candidate | null>(null);
 	const [useCover, setUseCover] = useState(false);
@@ -204,7 +211,7 @@ export function CatalogueSearch({
 		[],
 	);
 	async function scan() {
-		if (disabled || busy || scanning) return;
+		if (disabled || busy || scanning || loadingMore) return;
 		const request = ++generation.current;
 		setScanning(true);
 		setMessage("Opening camera…");
@@ -219,7 +226,10 @@ export function CatalogueSearch({
 			}
 			setQuery(value);
 			setResults([]);
+			setSearched(false);
 			setSelected(null);
+			setPage(0);
+			setHasMore(false);
 			setMessage("Scanned " + value + ".");
 		} catch (error) {
 			if (request === generation.current) setMessage(scanFailure(error));
@@ -229,7 +239,7 @@ export function CatalogueSearch({
 	}
 	async function search(event: FormEvent) {
 		event.preventDefault();
-		if (disabled || busy || scanning || duplicate) return;
+		if (disabled || busy || scanning || loadingMore || duplicate) return;
 		if (!isIsbn && /^(?:[0-9]{9}[0-9X]|[0-9]{13})$/.test(code)) {
 			setMessage("Check the ISBN digits and try again.");
 			return;
@@ -239,6 +249,8 @@ export function CatalogueSearch({
 		setSelected(null);
 		setResults([]);
 		setSearched(false);
+		setPage(0);
+		setHasMore(false);
 		setMessage("Searching catalogue…");
 		try {
 			const data = await (lookupPreview ?? searchCatalogue)(query.trim());
@@ -248,6 +260,7 @@ export function CatalogueSearch({
 			const count = grouped.reduce((total, group) => total + group.length, 0);
 			setResults(grouped);
 			setSearched(true);
+			setHasMore(Boolean(data.hasMore));
 			setRetrievedAt(new Date().toISOString());
 			setMessage(
 				[
@@ -276,6 +289,42 @@ export function CatalogueSearch({
 				);
 		} finally {
 			if (request === generation.current) setBusy(false);
+		}
+	}
+	async function loadMore() {
+		if (disabled || busy || scanning || loadingMore || !hasMore) return;
+		const request = ++generation.current;
+		const nextPage = page + 1;
+		setLoadingMore(true);
+		setMessage("Loading more results…");
+		try {
+			const data = await (lookupPreview ?? searchCatalogue)(
+				query.trim(),
+				nextPage,
+			);
+			if (request !== generation.current) return;
+			const merged = editionGroups([...results.flat(), ...data.results]);
+			setResults(merged);
+			setPage(nextPage);
+			setHasMore(Boolean(data.hasMore));
+			setRetrievedAt(new Date().toISOString());
+			setMessage(
+				[
+					...data.warnings,
+					data.results.length
+						? `${merged.length} ${merged.length === 1 ? "book" : "books"} found.`
+						: "No more results found.",
+				].join(" "),
+			);
+		} catch (error) {
+			if (request === generation.current)
+				setMessage(
+					error instanceof Error
+						? error.message
+						: "Search failed. Try again or use manual entry.",
+				);
+		} finally {
+			if (request === generation.current) setLoadingMore(false);
 		}
 	}
 	async function addCandidate(result: Candidate, wishlist: boolean) {
@@ -345,12 +394,14 @@ export function CatalogueSearch({
 							setResults([]);
 							setSearched(false);
 							setSelected(null);
+							setPage(0);
+							setHasMore(false);
 							setMessage("");
 						}}
 						minLength={2}
 						maxLength={200}
 						required
-						disabled={disabled || busy || scanning}
+						disabled={disabled || busy || scanning || loadingMore}
 					/>
 				</label>
 				<div className={styles.actions}>
@@ -359,7 +410,9 @@ export function CatalogueSearch({
 						startIcon={<Search aria-hidden="true" />}
 						loading={busy}
 						loadingText="Searching…"
-						disabled={disabled || busy || scanning || !!duplicate}
+						disabled={
+							disabled || busy || scanning || loadingMore || !!duplicate
+						}
 					>
 						Search
 					</Button>
@@ -577,6 +630,7 @@ export function CatalogueSearch({
 															disabled ||
 															busy ||
 															scanning ||
+															loadingMore ||
 															library.sync?.readOnly
 														}
 														onClick={() =>
@@ -590,7 +644,7 @@ export function CatalogueSearch({
 												))}
 											<Button
 												variant="secondary"
-												disabled={disabled || busy || scanning}
+												disabled={disabled || busy || scanning || loadingMore}
 												aria-label={[
 													"Review edition",
 													result.title,
@@ -623,6 +677,19 @@ export function CatalogueSearch({
 						);
 					})}
 				</BookGrid>
+				{hasMore && (
+					<div className={css.loadMore}>
+						<Button
+							variant="secondary"
+							loading={loadingMore}
+							loadingText="Loading more…"
+							disabled={disabled || busy || scanning}
+							onClick={loadMore}
+						>
+							Load more results
+						</Button>
+					</div>
+				)}
 			</div>
 			{selected && (
 				<div className={css.review}>

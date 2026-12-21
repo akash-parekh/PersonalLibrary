@@ -1,4 +1,4 @@
-import { lookup } from "./providers.ts";
+import { lookup, MAX_SEARCH_PAGE } from "./providers.ts";
 
 const cors = {
 	"Access-Control-Allow-Origin": "*",
@@ -36,6 +36,9 @@ export async function handleRequest(req: Request) {
 		const query = typeof parsed?.query === "string" ? parsed.query.trim() : "";
 		if (query.length < 2 || query.length > 200)
 			return reply({ error: "Enter 2–200 characters." }, 400);
+		const page = parsed?.page ?? 0;
+		if (!Number.isInteger(page) || page < 0 || page > MAX_SEARCH_PAGE)
+			return reply({ error: "Enter a valid search request." }, 400);
 		const budget = await fetch(`${base}/rest/v1/rpc/consume_metadata_lookup`, {
 			method: "POST",
 			headers,
@@ -75,6 +78,7 @@ export async function handleRequest(req: Request) {
 					);
 					return response.ok && (await response.json()) === true;
 				},
+				{ page },
 			),
 		);
 	} catch {

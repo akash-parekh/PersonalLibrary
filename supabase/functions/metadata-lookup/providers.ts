@@ -103,9 +103,56 @@ function community(rating: unknown, count: unknown) {
 			: {}),
 	};
 }
-export function googleCandidates(value: unknown): Candidate[] {
+export const SEARCH_PAGE_SIZE = 12;
+export const MAX_SEARCH_PAGE = 20;
+const GOOGLE_PAGE_SIZE = 40;
+const EDITION_FETCH_LIMIT = 120;
+const MAX_EDITIONS_PER_WORK = 4;
+const MAX_RESULTS_PER_PAGE = 60;
+
+const workKey = (candidate: Candidate) => {
+	const normalize = (value: string) =>
+		value
+			.normalize("NFKC")
+			.trim()
+			.replace(/[’‘]/g, "'")
+			.replace(/\s+/g, " ")
+			.toLowerCase();
+	const author = normalize(candidate.author ?? "");
+	return author
+		? JSON.stringify([normalize(candidate.title), author])
+		: candidate.source + ":" + candidate.id;
+};
+
+/**
+ * Keeps every work on the page represented before adding its alternate editions.
+ * Later pages stay stable because each provider returns the same edition order.
+ */
+export function diversifyCandidates(
+	results: Candidate[],
+	limit = MAX_RESULTS_PER_PAGE,
+) {
+	const counts = new Map<string, number>();
+	const primary: Candidate[] = [];
+	const extra: Candidate[] = [];
+	const seen = new Set<string>();
+	for (const candidate of results) {
+		const id = candidate.source + ":" + candidate.id;
+		if (seen.has(id)) continue;
+		seen.add(id);
+		const key = workKey(candidate);
+		const count = counts.get(key) ?? 0;
+		if (count >= MAX_EDITIONS_PER_WORK) continue;
+		counts.set(key, count + 1);
+		if (count === 0) primary.push(candidate);
+		else extra.push(candidate);
+	}
+	return [...primary, ...extra].slice(0, limit);
+}
+
+export function googleCandidates(value: unknown, limit = 10): Candidate[] {
 	return list(row(value).items)
-		.slice(0, 10)
+		.slice(0, limit)
 		.flatMap((item) => {
 			const r = row(item),
 				v = row(r.volumeInfo),
@@ -140,9 +187,9 @@ export function googleCandidates(value: unknown): Candidate[] {
 			];
 		});
 }
-export function hardcoverCandidates(value: unknown): Candidate[] {
+export function hardcoverCandidates(value: unknown, limit = 10): Candidate[] {
 	return list(row(row(value).data).editions)
-		.slice(0, 10)
+		.slice(0, limit)
 		.flatMap((item) => {
 			const e = row(item),
 				b = row(e.book),
@@ -181,7 +228,12 @@ export async function lookup(
 	keys: { hardcover?: string; google?: string },
 	fetcher: typeof fetch = fetch,
 	consumeBudget?: (provider: "hardcover" | "google") => Promise<boolean>,
+	options: { page?: number } = {},
 ) {
+	const page = Math.min(
+		Math.max(0, Math.trunc(options.page ?? 0)),
+		MAX_SEARCH_PAGE,
+	);
 	const warnings: string[] = [];
 	async function json(url: string, init?: RequestInit) {
 		const provider =
@@ -211,25 +263,32 @@ export async function lookup(
 				});
 			const code = isbn(query);
 			let where: Row;
+			let hasMore = false;
 			if (code)
 				where = { [code.length === 13 ? "isbn_13" : "isbn_10"]: { _eq: code } };
 			else {
 				const data = await gql(
-					'query Search($q: String!) { search(query: $q, query_type: "Book", per_page: 5, page: 1) { ids } }',
-					{ q: query },
+					'query Search($q: String!, $page: Int!, $perPage: Int!) { search(query: $q, query_type: "Book", per_page: $perPage, page: $page) { ids } }',
+					{ q: query, page: page + 1, perPage: SEARCH_PAGE_SIZE },
 				);
 				const ids = list(row(row(row(data).data).search).ids)
 					.map(Number)
 					.filter(Number.isSafeInteger)
-					.slice(0, 5);
+					.slice(0, SEARCH_PAGE_SIZE);
+				hasMore = ids.length === SEARCH_PAGE_SIZE;
+				if (!ids.length && page > 0)
+					return { results: [], warnings, hasMore: false };
 				where = { book_id: { _in: ids } };
 			}
 			const data = await gql(
-				"query Editions($where: editions_bool_exp!) { editions(where: $where, limit: 10, order_by: {users_count: desc}) { id book_id image { url } title isbn_10 isbn_13 pages release_date physical_format publisher { name } language { language } book { title rating ratings_count cached_tags cached_featured_series contributions { author { name } } } } }",
+				`query Editions($where: editions_bool_exp!) { editions(where: $where, limit: ${EDITION_FETCH_LIMIT}, order_by: {users_count: desc}) { id book_id image { url } title isbn_10 isbn_13 pages release_date physical_format publisher { name } language { language } book { title rating ratings_count cached_tags cached_featured_series contributions { author { name } } } } }`,
 				{ where },
 			);
-			const results = hardcoverCandidates(data);
-			if (results.length) return { results, warnings };
+			const results = diversifyCandidates(
+				hardcoverCandidates(data, EDITION_FETCH_LIMIT),
+			);
+			if (results.length) return { results, warnings, hasMore };
+			if (page > 0) return { results: [], warnings, hasMore: false };
 		} catch {
 			warnings.push(
 				"Hardcover is unavailable. Showing Google Books fallback when available.",
@@ -239,15 +298,20 @@ export async function lookup(
 	if (keys.google) {
 		try {
 			const url = new URL("https://www.googleapis.com/books/v1/volumes");
-			url.search = new URLSearchParams({
+			const params = new URLSearchParams({
 				q: isbn(query) ? `isbn:${isbn(query)}` : query,
-				maxResults: "10",
+				maxResults: String(GOOGLE_PAGE_SIZE),
 				printType: "books",
 				key: keys.google,
-			}).toString();
+			});
+			if (page > 0) params.set("startIndex", String(page * GOOGLE_PAGE_SIZE));
+			url.search = params.toString();
+			const data = await json(url.toString());
+			const items = list(row(data).items);
 			return {
-				results: googleCandidates(await json(url.toString())),
+				results: diversifyCandidates(googleCandidates(data, GOOGLE_PAGE_SIZE)),
 				warnings,
+				hasMore: items.length >= GOOGLE_PAGE_SIZE,
 			};
 		} catch {
 			warnings.push(
@@ -258,5 +322,5 @@ export async function lookup(
 		warnings.push(
 			"Google Books is not configured. You can enter the book manually.",
 		);
-	return { results: [], warnings };
+	return { results: [], warnings, hasMore: false };
 }

@@ -128,40 +128,50 @@ try {
 					token_type: "bearer",
 				});
 			if (path.endsWith("/user")) return json(user);
-			if (path.endsWith("/metadata-lookup"))
+			if (path.endsWith("/metadata-lookup")) {
+				const page = req.postDataJSON()?.page ?? 0;
+				const saltwind = {
+					title: "Saltwind",
+					author: "Eli Rose",
+					source: "Hardcover",
+					url: "https://hardcover.app/books/2/editions",
+					series: "",
+					genre: "",
+					totalPages: "",
+					published: "",
+					publisher: "",
+				};
 				return json({
 					warnings: [],
-					results: [
-						{
-							title: "Saltwind",
-							author: "Eli Rose",
-							source: "Hardcover",
-							id: "2",
-							url: "https://hardcover.app/books/2/editions",
-							isbn: "9780306406157",
-							series: "",
-							genre: "",
-							totalPages: "",
-							format: "",
-							published: "",
-							publisher: "",
-						},
-						{
-							title: "Saltwind",
-							author: "Eli Rose",
-							source: "Hardcover",
-							id: "3",
-							url: "https://hardcover.app/books/2/editions",
-							isbn: "9780140328721",
-							series: "",
-							genre: "",
-							totalPages: "",
-							format: "Paperback",
-							published: "",
-							publisher: "",
-						},
-					],
+					hasMore: page === 0,
+					results:
+						page === 0
+							? [
+									{
+										...saltwind,
+										id: "2",
+										isbn: "9780306406157",
+										format: "",
+									},
+									{
+										...saltwind,
+										id: "3",
+										isbn: "9780140328721",
+										format: "Paperback",
+									},
+								]
+							: [
+									{
+										...saltwind,
+										title: "Silt Tide",
+										author: "Eli Rose and Mina Hart",
+										id: "4",
+										isbn: "9780306406164",
+										format: "Hardcover",
+									},
+								],
 				});
+			}
 			if (path.endsWith("/series_wishes")) {
 				if (req.method() === "POST")
 					wishes.push({
@@ -356,6 +366,9 @@ try {
 					.getByRole("button", { name: "Set status for Saltwind" })
 					.waitFor();
 				await page.getByText(/On your wishlist/).waitFor();
+				await button("Load more results").click();
+				await page.getByRole("heading", { name: "Silt Tide" }).waitFor();
+				assert.equal(await button("Load more results").count(), 0);
 				await button("Back to recommendations").click();
 				await page.getByRole("heading", { name: "Top rated" }).waitFor();
 				await button("Find editions").click();
