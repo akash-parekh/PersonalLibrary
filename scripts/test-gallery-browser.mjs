@@ -129,7 +129,30 @@ try {
 				});
 			if (path.endsWith("/user")) return json(user);
 			if (path.endsWith("/metadata-lookup")) {
-				const page = req.postDataJSON()?.page ?? 0;
+				const body = req.postDataJSON();
+				const page = body?.page ?? 0;
+				if (body?.query === "Eli Rose") {
+					return json({
+						warnings: [],
+						hasMore: false,
+						results: [
+							{
+								title: "Rosewater",
+								author: "Eli Rose",
+								source: "Hardcover",
+								id: "9",
+								url: "https://hardcover.app/books/9/editions",
+								isbn: "9780306406171",
+								format: "Hardcover",
+								published: "",
+								publisher: "",
+								genre: "",
+								series: "",
+								totalPages: "",
+							},
+						],
+					});
+				}
 				const saltwind = {
 					title: "Saltwind",
 					author: "Eli Rose",
@@ -425,6 +448,18 @@ try {
 				await page
 					.getByRole("button", { name: "Set status for Saltwind" })
 					.waitFor();
+				await page
+					.getByRole("button", { name: "More by author: Eli Rose" })
+					.first()
+					.click();
+				await page.getByRole("heading", { name: "Rosewater" }).waitFor();
+				assert.equal(
+					await page
+						.locator("#catalogue input[name=catalogue-query]")
+						.inputValue(),
+					"Eli Rose",
+				);
+				assert.equal(new URL(page.url()).searchParams.get("q"), "Eli Rose");
 			}
 			if (tab === "Wishlist") {
 				await page.getByRole("heading", { name: "Saltwind" }).waitFor();

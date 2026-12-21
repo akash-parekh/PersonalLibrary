@@ -373,6 +373,10 @@ export function CatalogueSearch({
 			setMessage("Check the ISBN digits and try again.");
 			return;
 		}
+		await performSearch(query.trim());
+	}
+	async function performSearch(term: string) {
+		if (disabled || busy || scanning || loadingMore) return;
 		const request = ++generation.current;
 		setBusy(true);
 		setSelected(null);
@@ -382,7 +386,7 @@ export function CatalogueSearch({
 		setHasMore(false);
 		setMessage("Searching catalogue…");
 		try {
-			const data = await (lookupPreview ?? searchCatalogue)(query.trim());
+			const data = await (lookupPreview ?? searchCatalogue)(term);
 			if (request !== generation.current) return;
 			setEditions({});
 			const grouped = editionGroups(data.results);
@@ -419,6 +423,13 @@ export function CatalogueSearch({
 		} finally {
 			if (request === generation.current) setBusy(false);
 		}
+	}
+	function findMoreByAuthor(author: string) {
+		const term = author.trim();
+		if (!term) return;
+		setQuery(term);
+		onQueryChange?.(term);
+		void performSearch(term);
 	}
 	async function loadMore() {
 		if (disabled || busy || scanning || loadingMore || !hasMore) return;
@@ -839,6 +850,16 @@ export function CatalogueSearch({
 												Review edition
 											</Button>
 										</>
+									)}
+									{result.author && (
+										<Button
+											variant="secondary"
+											disabled={disabled || busy || scanning || loadingMore}
+											aria-label={`More by author: ${result.author}`}
+											onClick={() => findMoreByAuthor(result.author ?? "")}
+										>
+											More by author
+										</Button>
 									)}
 								</div>
 							</article>
