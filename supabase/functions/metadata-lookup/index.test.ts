@@ -81,6 +81,33 @@ Deno.test("malformed search JSON returns a client error without spending budget"
 		globalThis.fetch = original;
 	}
 });
+Deno.test("invalid search pages return a client error without spending budget", async () => {
+	const original = globalThis.fetch;
+	const calls: string[] = [];
+	globalThis.fetch = async (input) => {
+		const url = String(input);
+		calls.push(url);
+		if (url.includes("/auth/")) return Response.json({ id: "fixture" });
+		throw new Error("budget or provider called for invalid page");
+	};
+	try {
+		for (const page of [-1, 1.5, "2", 21]) {
+			const result = await handleRequest(
+				new Request("http://localhost", {
+					method: "POST",
+					body: JSON.stringify({ query: "Fixture", page }),
+				}),
+			);
+			assert(result.status === 400, "invalid page rejected");
+		}
+		assert(
+			calls.length === 4 && calls.every((url) => url.includes("/auth/")),
+			"auth only, no budgets or providers",
+		);
+	} finally {
+		globalThis.fetch = original;
+	}
+});
 Deno.test("global budget denial blocks every provider from the handler", async () => {
 	const original = globalThis.fetch;
 	const names = [

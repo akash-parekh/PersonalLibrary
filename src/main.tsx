@@ -19,6 +19,7 @@ createRoot(rootElement).render(
 		<ThemeProvider>
 			<BrowserRouter
 				basename={import.meta.env.BASE_URL.replace(/\/$/, "") || "/"}
+				useTransitions={false}
 			>
 				<App />
 			</BrowserRouter>

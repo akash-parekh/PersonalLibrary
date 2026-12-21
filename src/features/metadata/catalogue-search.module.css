@@ -83,3 +83,8 @@
 	margin: 0;
 	max-inline-size: 65ch;
 }
+.loadMore {
+	display: flex;
+	justify-content: center;
+	padding-block: var(--space-4);
+}

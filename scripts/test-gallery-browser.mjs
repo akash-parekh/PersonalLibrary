@@ -128,40 +128,73 @@ try {
 					token_type: "bearer",
 				});
 			if (path.endsWith("/user")) return json(user);
-			if (path.endsWith("/metadata-lookup"))
+			if (path.endsWith("/metadata-lookup")) {
+				const body = req.postDataJSON();
+				const page = body?.page ?? 0;
+				if (body?.query === "Eli Rose") {
+					return json({
+						warnings: [],
+						hasMore: false,
+						results: [
+							{
+								title: "Rosewater",
+								author: "Eli Rose",
+								source: "Hardcover",
+								id: "9",
+								url: "https://hardcover.app/books/9/editions",
+								isbn: "9780306406171",
+								format: "Hardcover",
+								published: "",
+								publisher: "",
+								genre: "",
+								series: "",
+								totalPages: "",
+							},
+						],
+					});
+				}
+				const saltwind = {
+					title: "Saltwind",
+					author: "Eli Rose",
+					source: "Hardcover",
+					url: "https://hardcover.app/books/2/editions",
+					series: "",
+					genre: "",
+					totalPages: "",
+					published: "",
+					publisher: "",
+				};
 				return json({
 					warnings: [],
-					results: [
-						{
-							title: "Saltwind",
-							author: "Eli Rose",
-							source: "Hardcover",
-							id: "2",
-							url: "https://hardcover.app/books/2/editions",
-							isbn: "9780306406157",
-							series: "",
-							genre: "",
-							totalPages: "",
-							format: "",
-							published: "",
-							publisher: "",
-						},
-						{
-							title: "Saltwind",
-							author: "Eli Rose",
-							source: "Hardcover",
-							id: "3",
-							url: "https://hardcover.app/books/2/editions",
-							isbn: "9780140328721",
-							series: "",
-							genre: "",
-							totalPages: "",
-							format: "Paperback",
-							published: "",
-							publisher: "",
-						},
-					],
+					hasMore: page === 0,
+					results:
+						page === 0
+							? [
+									{
+										...saltwind,
+										id: "2",
+										isbn: "9780306406157",
+										format: "",
+									},
+									{
+										...saltwind,
+										id: "3",
+										isbn: "9780140328721",
+										format: "Paperback",
+									},
+								]
+							: [
+									{
+										...saltwind,
+										title: "Silt Tide",
+										author: "Eli Rose and Mina Hart",
+										id: "4",
+										isbn: "9780306406164",
+										format: "Hardcover",
+									},
+								],
 				});
+			}
 			if (path.endsWith("/series_wishes")) {
 				if (req.method() === "POST")
 					wishes.push({
@@ -191,6 +224,12 @@ try {
 						version: book.version + 1,
 					});
 					return json([book]);
+				}
+				if (req.method() === "DELETE") {
+					const index = books.findIndex(
+						(b) => "eq." + b.id === u.searchParams.get("id"),
+					);
+					return json(index < 0 ? [] : books.splice(index, 1));
 				}
 				return json(
 					u.searchParams.get("archived_at") === "not.is.null" ? [] : books,
@@ -270,12 +309,43 @@ try {
 				await button("Mystery (1)").click();
 				assert.equal(await page.locator("article").count(), 1);
 				await button("Mystery (1)").click();
+				const ownership = page.locator("#shelf-filters select");
+				await ownership.selectOption("Want to Buy");
+				assert.equal(await page.locator("article").count(), 6);
+				await ownership.selectOption("");
+				await button("Read (2)").click();
+				assert.equal(await page.locator("article").count(), 2);
+				await button("All books (12)").click();
+				assert.equal(await page.locator("article").count(), 12);
 				await button("Filters").click();
 				await button("List view").click();
 				await button("Grid view").click();
 				await button("Log status for Amber Sky").click();
 				await page.getByRole("dialog").waitFor();
 				await page.keyboard.press("Escape");
+				await button("Read (2)").click();
+				await page.waitForFunction(
+					() => new URLSearchParams(location.search).get("reading") === "Read",
+				);
+				assert.equal(await page.locator("article").count(), 2);
+				await page.reload();
+				await page.getByLabel("Search library").waitFor();
+				assert.equal(await page.locator("article").count(), 2);
+				await button("All books (12)").click();
+				await page.getByLabel("Search library").fill("Amber");
+				await page.waitForFunction(
+					() => new URLSearchParams(location.search).get("q") === "Amber",
+				);
+				assert.equal(await page.locator("article").count(), 1);
+				await page.reload();
+				await page.getByLabel("Search library").waitFor();
+				assert.equal(
+					await page.getByLabel("Search library").inputValue(),
+					"Amber",
+				);
+				assert.equal(await page.locator("article").count(), 1);
+				await button("Clear all").click();
+				assert.equal(await page.locator("article").count(), 12);
 			}
 			if (tab === "Discover") {
 				await page.locator('[data-placeholder="Cypress II"]').waitFor();
@@ -294,8 +364,33 @@ try {
 				await button("Search books ↓").click();
 				assert.equal(await page.locator("#catalogue input:focus").count(), 1);
 				await page.locator("#catalogue input").fill("Farseer Triology");
+				await page.waitForFunction(
+					() =>
+						new URLSearchParams(location.search).get("q") ===
+						"Farseer Triology",
+				);
 				await button("Search").click();
 				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page.reload();
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				assert.equal(
+					await page
+						.locator("#catalogue input[name=catalogue-query]")
+						.inputValue(),
+					"Farseer Triology",
+				);
+				assert.equal(
+					await page.getByRole("heading", { name: "Top rated" }).count(),
+					0,
+				);
+				assert.equal(
+					await page.getByRole("region", { name: "Recommendations" }).count(),
+					0,
+				);
+				assert.equal(
+					await page.getByRole("heading", { name: "Top rated" }).count(),
+					0,
+				);
 				await page.getByText("Save a series to Wishlist").click();
 				await page.getByLabel("Series name").fill("Farseer Trilogy");
 				await button("Save series").click();
@@ -309,12 +404,6 @@ try {
 				assert.equal(await page.locator("#catalogue article").count(), 1);
 				await selector.selectOption("1");
 				await page.getByText(/ISBN 9780140328721/).waitFor();
-				await button("Save to wishlist").click();
-				await page.getByText("Added Saltwind to your wishlist.").waitFor();
-				assert.equal(books.at(-1).ownership, "Want to Buy");
-				assert.equal(books.at(-1).isbn, "9780140328721");
-				await button("Find editions").click();
-				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
 				await page
 					.getByRole("button", { name: /Review edition/ })
 					.first()
@@ -322,6 +411,55 @@ try {
 				await page
 					.getByRole("heading", { name: "Review this edition" })
 					.waitFor();
+				await button("Back to results").click();
+				await button("Add to library").click();
+				await page.getByText("Added Saltwind to your library.").waitFor();
+				assert.equal(books.at(-1).ownership, "Owned");
+				assert.equal(books.at(-1).reading, "Untracked");
+				await page.getByText(/In your library · Owned · Untracked/).waitFor();
+				await button("Undo").click();
+				await page.getByText("Removed Saltwind from your library.").waitFor();
+				await button("Add to library").waitFor();
+				await button("Save to wishlist").click();
+				await page.getByText("Added Saltwind to your wishlist.").waitFor();
+				assert.equal(books.at(-1).ownership, "Want to Buy");
+				assert.equal(books.at(-1).isbn, "9780140328721");
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page
+					.getByRole("button", { name: "Set status for Saltwind" })
+					.waitFor();
+				await page.getByText(/On your wishlist/).waitFor();
+				await button("Load more results").click();
+				await page.getByRole("heading", { name: "Silt Tide" }).waitFor();
+				assert.equal(await button("Load more results").count(), 0);
+				await button("Add with status").click();
+				await page.getByRole("heading", { name: "Add with status" }).waitFor();
+				await page.getByRole("radio", { name: /^Reading/ }).check();
+				await button("Add book").click();
+				await page.getByText("Added Silt Tide to your library.").waitFor();
+				assert.equal(books.at(-1).title, "Silt Tide");
+				assert.equal(books.at(-1).ownership, "Owned");
+				assert.equal(books.at(-1).reading, "Reading");
+				await page.getByText(/In your library · Owned · Reading/).waitFor();
+				await button("Back to recommendations").click();
+				await page.getByRole("heading", { name: "Top rated" }).waitFor();
+				await button("Find editions").click();
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page
+					.getByRole("button", { name: "Set status for Saltwind" })
+					.waitFor();
+				await page
+					.getByRole("button", { name: "More by author: Eli Rose" })
+					.first()
+					.click();
+				await page.getByRole("heading", { name: "Rosewater" }).waitFor();
+				assert.equal(
+					await page
+						.locator("#catalogue input[name=catalogue-query]")
+						.inputValue(),
+					"Eli Rose",
+				);
+				assert.equal(new URL(page.url()).searchParams.get("q"), "Eli Rose");
 			}
 			if (tab === "Wishlist") {
 				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
@@ -365,7 +503,12 @@ try {
 				await page.getByLabel("Purchase priority").selectOption("High");
 				assert.equal(await page.locator("article").count(), 1);
 				await button("Mark as owned").click();
-				await button("Undo").click();
+				await page.getByText(/Marked as owned/).waitFor();
+				await page
+					.getByRole("status")
+					.filter({ hasText: "Marked as owned" })
+					.getByRole("button", { name: "Undo", exact: true })
+					.click();
 				await page.getByRole("heading", { name: "High Tide" }).waitFor();
 			}
 			console.log(theme, tab, "passed");

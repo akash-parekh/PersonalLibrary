@@ -6,7 +6,7 @@ import {
 	X,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ownershipOptions, readingOptions } from "./book-model";
@@ -27,16 +27,55 @@ const sortLabels: Record<string, string> = {
 	recent: "Recently added",
 };
 
+const shelfOrder = [
+	"Reading",
+	"Want to Read",
+	"Read",
+	"On Hold",
+	"Did Not Finish",
+	"Untracked",
+] as const satisfies readonly (typeof readingOptions)[number][];
+
 const insightsKey = "folio-library-insights";
 
 export default function LibraryPage() {
 	const { books, collection } = useLibrary();
-	const [query, setQuery] = useState("");
-	const [ownership, setOwnership] = useState("");
-	const [reading, setReading] = useState("");
-	const [genre, setGenre] = useState("");
-	const [sort, setSort] = useState("title");
-	const [list, setList] = useState(false);
+	const [params, setParams] = useSearchParams();
+	const query = params.get("q") ?? "";
+	const ownershipParam = params.get("ownership") ?? "";
+	const ownership = (ownershipOptions as readonly string[]).includes(
+		ownershipParam,
+	)
+		? ownershipParam
+		: "";
+	const readingParam = params.get("reading") ?? "";
+	const reading = (readingOptions as readonly string[]).includes(readingParam)
+		? readingParam
+		: "";
+	const genre = params.get("genre") ?? "";
+	const sortParam = params.get("sort") ?? "title";
+	const sort = Object.hasOwn(sortLabels, sortParam) ? sortParam : "title";
+	const list = params.get("view") === "list";
+	function update(patch: Record<string, string | null>) {
+		setParams(
+			(previous) => {
+				const next = new URLSearchParams(previous);
+				for (const [key, value] of Object.entries(patch)) {
+					if (value) next.set(key, value);
+					else next.delete(key);
+				}
+				return next;
+			},
+			{ replace: true },
+		);
+	}
+	const setQuery = (value: string) => update({ q: value || null });
+	const setOwnership = (value: string) => update({ ownership: value || null });
+	const setReading = (value: string) => update({ reading: value || null });
+	const setGenre = (value: string) => update({ genre: value || null });
+	const setSort = (value: string) =>
+		update({ sort: value === "title" ? null : value });
+	const setList = (value: boolean) => update({ view: value ? "list" : null });
 	const [open, setOpen] = useState(false);
 	const [insights, setInsights] = useState(() => {
 		try {
@@ -54,17 +93,17 @@ export default function LibraryPage() {
 		}
 	}
 	const toggle = useRef<HTMLButtonElement>(null);
-	const panelFilterCount = [reading, genre].filter(Boolean).length;
+	const panelFilterCount = [ownership, genre].filter(Boolean).length;
 	const activeTokens = [
-		ownership && {
-			key: "ownership",
-			label: `Ownership: ${ownership}`,
-			clear: () => setOwnership(""),
-		},
 		reading && {
 			key: "reading",
 			label: `Reading: ${reading}`,
 			clear: () => setReading(""),
+		},
+		ownership && {
+			key: "ownership",
+			label: `Ownership: ${ownership}`,
+			clear: () => setOwnership(""),
 		},
 		genre && {
 			key: "genre",
@@ -86,16 +125,19 @@ export default function LibraryPage() {
 	const matching = genres.filter(({ label }) =>
 		label.toLowerCase().includes(genreSearch.trim().toLowerCase()),
 	);
-	const shown = books
-		.filter(
-			(book) =>
-				`${book.title} ${book.author} ${book.series} ${book.isbn}`
-					.toLowerCase()
-					.includes(query.trim().toLowerCase()) &&
-				(!ownership || book.ownership === ownership) &&
-				(!reading || book.reading === reading) &&
-				(!genre || genreTags(book.genre).has(genre.toLowerCase())),
-		)
+	const filtered = books.filter(
+		(book) =>
+			`${book.title} ${book.author} ${book.series} ${book.isbn}`
+				.toLowerCase()
+				.includes(query.trim().toLowerCase()) &&
+			(!ownership || book.ownership === ownership) &&
+			(!genre || genreTags(book.genre).has(genre.toLowerCase())),
+	);
+	const shelfCounts = new Map<string, number>();
+	for (const book of filtered)
+		shelfCounts.set(book.reading, (shelfCounts.get(book.reading) ?? 0) + 1);
+	const shown = filtered
+		.filter((book) => !reading || book.reading === reading)
 		.sort((a, b) =>
 			sort === "recent"
 				? b.createdAt.localeCompare(a.createdAt)
@@ -104,10 +146,7 @@ export default function LibraryPage() {
 					: a.title.localeCompare(b.title),
 		);
 	function clearFilters() {
-		setQuery("");
-		setOwnership("");
-		setReading("");
-		setGenre("");
+		update({ q: null, ownership: null, reading: null, genre: null });
 		setGenreSearch("");
 	}
 	return (
@@ -201,25 +240,25 @@ export default function LibraryPage() {
 					<div
 						className={styles.chips}
 						role="group"
-						aria-label="Filter by ownership"
+						aria-label="Filter by reading status"
 					>
 						<Button
 							size="sm"
-							variant={ownership === "" ? "primary" : "secondary"}
-							aria-pressed={ownership === ""}
-							onClick={() => setOwnership("")}
+							variant={reading === "" ? "primary" : "secondary"}
+							aria-pressed={reading === ""}
+							onClick={() => setReading("")}
 						>
-							All books
+							All books ({filtered.length})
 						</Button>
-						{ownershipOptions.map((option) => (
+						{shelfOrder.map((option) => (
 							<Button
 								key={option}
 								size="sm"
-								variant={ownership === option ? "primary" : "secondary"}
-								aria-pressed={ownership === option}
-								onClick={() => setOwnership(option)}
+								variant={reading === option ? "primary" : "secondary"}
+								aria-pressed={reading === option}
+								onClick={() => setReading(option)}
 							>
-								{option}
+								{option} ({shelfCounts.get(option) ?? 0})
 							</Button>
 						))}
 					</div>
@@ -235,14 +274,14 @@ export default function LibraryPage() {
 						}}
 					>
 						<label className={styles.field}>
-							Reading status
+							Ownership
 							<select
 								className={styles.control}
-								value={reading}
-								onChange={(event) => setReading(event.target.value)}
+								value={ownership}
+								onChange={(event) => setOwnership(event.target.value)}
 							>
-								<option value="">All reading statuses</option>
-								{readingOptions.map((option) => (
+								<option value="">All ownership</option>
+								{ownershipOptions.map((option) => (
 									<option key={option}>{option}</option>
 								))}
 							</select>

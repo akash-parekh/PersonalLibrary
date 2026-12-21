@@ -103,9 +103,92 @@ function community(rating: unknown, count: unknown) {
 			: {}),
 	};
 }
-export function googleCandidates(value: unknown): Candidate[] {
+export const SEARCH_PAGE_SIZE = 18;
+export const MAX_SEARCH_PAGE = 20;
+const GOOGLE_PAGE_SIZE = 20;
+const EDITION_FETCH_LIMIT = 120;
+const MAX_EDITIONS_PER_WORK = 4;
+const MAX_RESULTS_PER_PAGE = 60;
+
+const normalize = (value: string) =>
+	value
+		.normalize("NFKC")
+		.trim()
+		.replace(/[’‘]/g, "'")
+		.replace(/\s+/g, " ")
+		.toLowerCase();
+const workKey = (candidate: Candidate) => {
+	const author = normalize(candidate.author ?? "");
+	return author
+		? JSON.stringify([normalize(candidate.title), author])
+		: candidate.source + ":" + candidate.id;
+};
+
+/**
+ * Keeps every work on the page represented before adding its alternate editions.
+ * Later pages stay stable because each provider returns the same edition order.
+ */
+export function diversifyCandidates(
+	results: Candidate[],
+	limit = MAX_RESULTS_PER_PAGE,
+) {
+	const counts = new Map<string, number>();
+	const primary: Candidate[] = [];
+	const extra: Candidate[] = [];
+	const seen = new Set<string>();
+	for (const candidate of results) {
+		const id = candidate.source + ":" + candidate.id;
+		if (seen.has(id)) continue;
+		seen.add(id);
+		const key = workKey(candidate);
+		const count = counts.get(key) ?? 0;
+		if (count >= MAX_EDITIONS_PER_WORK) continue;
+		counts.set(key, count + 1);
+		if (count === 0) primary.push(candidate);
+		else extra.push(candidate);
+	}
+	return [...primary, ...extra].slice(0, limit);
+}
+
+/**
+ * Interleaves ranked results from both providers, preferring Hardcover when
+ * the same edition (ISBN) appears twice, then applies works-first ordering.
+ */
+export function mergeCandidates(
+	hardcover: Candidate[],
+	google: Candidate[],
+	limit = MAX_RESULTS_PER_PAGE,
+) {
+	const combined: Candidate[] = [];
+	const seenIds = new Set<string>();
+	const seenIsbns = new Set<string>();
+	const hardcoverIsbns = new Set(
+		hardcover.map((candidate) => isbn(candidate.isbn)).filter(Boolean),
+	);
+	const size = Math.max(hardcover.length, google.length);
+	for (let index = 0; index < size; index++) {
+		for (const candidate of [hardcover[index], google[index]]) {
+			if (!candidate) continue;
+			const id = candidate.source + ":" + candidate.id;
+			if (seenIds.has(id)) continue;
+			const code = isbn(candidate.isbn);
+			if (
+				code &&
+				(seenIsbns.has(code) ||
+					(candidate.source === "Google Books" && hardcoverIsbns.has(code)))
+			)
+				continue;
+			seenIds.add(id);
+			if (code) seenIsbns.add(code);
+			combined.push(candidate);
+		}
+	}
+	return diversifyCandidates(combined, limit);
+}
+
+export function googleCandidates(value: unknown, limit = 10): Candidate[] {
 	return list(row(value).items)
-		.slice(0, 10)
+		.slice(0, limit)
 		.flatMap((item) => {
 			const r = row(item),
 				v = row(r.volumeInfo),
@@ -140,9 +223,9 @@ export function googleCandidates(value: unknown): Candidate[] {
 			];
 		});
 }
-export function hardcoverCandidates(value: unknown): Candidate[] {
+export function hardcoverCandidates(value: unknown, limit = 10): Candidate[] {
 	return list(row(row(value).data).editions)
-		.slice(0, 10)
+		.slice(0, limit)
 		.flatMap((item) => {
 			const e = row(item),
 				b = row(e.book),
@@ -176,13 +259,22 @@ export function hardcoverCandidates(value: unknown): Candidate[] {
 			];
 		});
 }
+type ProviderOutcome = {
+	results: Candidate[];
+	hasMore: boolean;
+	state: "ok" | "missing" | "failed";
+};
 export async function lookup(
 	query: string,
 	keys: { hardcover?: string; google?: string },
 	fetcher: typeof fetch = fetch,
 	consumeBudget?: (provider: "hardcover" | "google") => Promise<boolean>,
+	options: { page?: number } = {},
 ) {
-	const warnings: string[] = [];
+	const page = Math.min(
+		Math.max(0, Math.trunc(options.page ?? 0)),
+		MAX_SEARCH_PAGE,
+	);
 	async function json(url: string, init?: RequestInit) {
 		const provider =
 			new URL(url).hostname === "api.hardcover.app" ? "hardcover" : "google";
@@ -197,7 +289,9 @@ export async function lookup(
 		if (row(data).errors) throw new Error("Provider unavailable");
 		return data;
 	}
-	if (keys.hardcover) {
+	async function hardcoverSearch(): Promise<ProviderOutcome> {
+		if (!keys.hardcover)
+			return { results: [], hasMore: false, state: "missing" };
 		try {
 			const gql = async (query: string, variables: Row) =>
 				json("https://api.hardcover.app/v1/graphql", {
@@ -211,52 +305,96 @@ export async function lookup(
 				});
 			const code = isbn(query);
 			let where: Row;
-			if (code)
-				where = { [code.length === 13 ? "isbn_13" : "isbn_10"]: { _eq: code } };
-			else {
+			let hasMore = false;
+			if (code) {
+				if (page > 0) return { results: [], hasMore: false, state: "ok" };
+				where = {
+					[code.length === 13 ? "isbn_13" : "isbn_10"]: { _eq: code },
+				};
+			} else {
 				const data = await gql(
-					'query Search($q: String!) { search(query: $q, query_type: "Book", per_page: 5, page: 1) { ids } }',
-					{ q: query },
+					'query Search($q: String!, $page: Int!, $perPage: Int!) { search(query: $q, query_type: "Book", per_page: $perPage, page: $page) { ids } }',
+					{ q: query, page: page + 1, perPage: SEARCH_PAGE_SIZE },
 				);
 				const ids = list(row(row(row(data).data).search).ids)
 					.map(Number)
 					.filter(Number.isSafeInteger)
-					.slice(0, 5);
+					.slice(0, SEARCH_PAGE_SIZE);
+				hasMore = ids.length === SEARCH_PAGE_SIZE;
+				if (!ids.length) return { results: [], hasMore: false, state: "ok" };
 				where = { book_id: { _in: ids } };
 			}
 			const data = await gql(
-				"query Editions($where: editions_bool_exp!) { editions(where: $where, limit: 10, order_by: {users_count: desc}) { id book_id image { url } title isbn_10 isbn_13 pages release_date physical_format publisher { name } language { language } book { title rating ratings_count cached_tags cached_featured_series contributions { author { name } } } } }",
+				`query Editions($where: editions_bool_exp!) { editions(where: $where, limit: ${EDITION_FETCH_LIMIT}, order_by: {users_count: desc}) { id book_id image { url } title isbn_10 isbn_13 pages release_date physical_format publisher { name } language { language } book { title rating ratings_count cached_tags cached_featured_series contributions { author { name } } } } }`,
 				{ where },
 			);
-			const results = hardcoverCandidates(data);
-			if (results.length) return { results, warnings };
-		} catch {
-			warnings.push(
-				"Hardcover is unavailable. Showing Google Books fallback when available.",
-			);
-		}
-	} else warnings.push("Hardcover is not configured. Trying Google Books.");
-	if (keys.google) {
-		try {
-			const url = new URL("https://www.googleapis.com/books/v1/volumes");
-			url.search = new URLSearchParams({
-				q: isbn(query) ? `isbn:${isbn(query)}` : query,
-				maxResults: "10",
-				printType: "books",
-				key: keys.google,
-			}).toString();
 			return {
-				results: googleCandidates(await json(url.toString())),
-				warnings,
+				results: diversifyCandidates(
+					hardcoverCandidates(data, EDITION_FETCH_LIMIT),
+				),
+				hasMore: code ? false : hasMore,
+				state: "ok",
 			};
 		} catch {
-			warnings.push(
-				"Google Books is unavailable. Try again or enter the book manually.",
-			);
+			return { results: [], hasMore: false, state: "failed" };
 		}
-	} else
+	}
+	async function googleSearch(): Promise<ProviderOutcome> {
+		if (!keys.google) return { results: [], hasMore: false, state: "missing" };
+		try {
+			const code = isbn(query);
+			const url = new URL("https://www.googleapis.com/books/v1/volumes");
+			const params = new URLSearchParams({
+				q: code ? `isbn:${code}` : query,
+				maxResults: String(GOOGLE_PAGE_SIZE),
+				printType: "books",
+				key: keys.google,
+			});
+			if (page > 0) params.set("startIndex", String(page * GOOGLE_PAGE_SIZE));
+			url.search = params.toString();
+			const data = await json(url.toString());
+			const items = list(row(data).items);
+			return {
+				results: diversifyCandidates(googleCandidates(data, GOOGLE_PAGE_SIZE)),
+				hasMore: items.length >= GOOGLE_PAGE_SIZE,
+				state: "ok",
+			};
+		} catch {
+			return { results: [], hasMore: false, state: "failed" };
+		}
+	}
+	const [hardcover, google] = await Promise.all([
+		hardcoverSearch(),
+		googleSearch(),
+	]);
+	const results = mergeCandidates(hardcover.results, google.results);
+	const warnings: string[] = [];
+	if (hardcover.state !== "ok") {
+		const base =
+			hardcover.state === "missing"
+				? "Hardcover is not configured."
+				: "Hardcover is unavailable.";
 		warnings.push(
-			"Google Books is not configured. You can enter the book manually.",
+			google.state === "ok" && google.results.length
+				? `${base} Showing Google Books results.`
+				: base,
 		);
-	return { results: [], warnings };
+	}
+	if (google.state !== "ok") {
+		const base =
+			google.state === "missing"
+				? "Google Books is not configured."
+				: "Google Books is unavailable.";
+		warnings.push(
+			hardcover.state === "ok" && hardcover.results.length
+				? `${base} Showing Hardcover results.`
+				: base,
+		);
+	}
+	if (!results.length) warnings.push("Try again or enter the book manually.");
+	return {
+		results,
+		warnings,
+		hasMore: page < MAX_SEARCH_PAGE && (hardcover.hasMore || google.hasMore),
+	};
 }

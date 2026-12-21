@@ -174,6 +174,8 @@ try {
 	await p.getByText(/Already on your/).waitFor();
 	await p.getByLabel("Series name").fill(" farseer   trilogy ");
 	assert.equal(await p.getByRole("button", { name: "Save series" }).count(), 0);
+	await click("Back to recommendations");
+	await wait("Top rated");
 	await p.route(
 		"https://openlibrary.org/search.json*",
 		(route) => route.fulfill({ json: { docs: [] } }),

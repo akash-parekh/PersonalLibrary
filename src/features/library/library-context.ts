@@ -7,6 +7,7 @@ export type Collection = {
 	archived: Book[];
 	wishes: Wish[];
 	archive: (book: Book, restore: boolean) => Promise<void>;
+	remove?: (book: Book) => Promise<void>;
 	addWish: (title: string, priority: string) => Promise<void>;
 	changeWish: (wish: Wish, priority?: string) => Promise<void>;
 	importRows: (rows: (NewBook & { kind: string })[]) => Promise<void>;

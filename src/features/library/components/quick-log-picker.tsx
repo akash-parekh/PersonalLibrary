@@ -6,44 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog/Dialog";
 import { FieldError } from "@/components/ui/field/FieldError";
 import { IconButton } from "@/components/ui/icon-button";
-import {
-	RadioGroup,
-	type RadioGroupOption,
-} from "@/components/ui/radio-group/RadioGroup";
+import { RadioGroup } from "@/components/ui/radio-group/RadioGroup";
 import { useSnackbar } from "@/components/ui/snackbar/snackbar-context";
-import { type Book, ownershipOptions, readingOptions } from "../book-model";
+import { type Book } from "../book-model";
 import { useLibrary, useOptionalLibrary } from "../library-context";
+import { ownershipChoices, readingChoices } from "../status-options";
 import styles from "./book-dialogs.module.css";
-
-const ownershipChoices: readonly RadioGroupOption[] = ownershipOptions.map(
-	(value) => ({
-		value,
-		label: value,
-		description:
-			value === "Owned"
-				? "On your shelves."
-				: value === "Want to Buy"
-					? "On your wishlist."
-					: "Not in your collection.",
-	}),
-);
-
-const readingDescriptions: Record<(typeof readingOptions)[number], string> = {
-	Untracked: "Not tracking this book yet.",
-	"Want to Read": "On your list to read next.",
-	Reading: "Currently reading.",
-	Read: "Finished.",
-	"On Hold": "Paused for now.",
-	"Did Not Finish": "Stopped before the end.",
-};
-
-const readingChoices: readonly RadioGroupOption[] = readingOptions.map(
-	(value) => ({
-		value,
-		label: value,
-		description: readingDescriptions[value],
-	}),
-);
 
 /**
  * One-tap status picker for library cards, rows and details.
