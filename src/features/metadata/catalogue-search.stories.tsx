@@ -88,9 +88,7 @@ function Example({
 									],
 						warnings:
 							scenario === "google"
-								? [
-										"Hardcover is unavailable. Showing Google Books fallback when available.",
-									]
+								? ["Hardcover is unavailable. Showing Google Books results."]
 								: [],
 					};
 				}}

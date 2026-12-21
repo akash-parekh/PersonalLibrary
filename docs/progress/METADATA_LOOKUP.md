@@ -1,21 +1,24 @@
 # Book metadata lookup — 2026-12-17
 
 Add Book now offers explicit title/author/ISBN search before manual entry. The
-server tries Hardcover, then Google Books if Hardcover is unconfigured, fails or
-has no usable editions. Search returns at most ten candidates. Hardcover title
-search resolves work IDs to individual editions; ISBN search filters editions
-by the supplied identifier. Results show source, ISBN, publisher, date, format
-and, when known, language (Google `volumeInfo.language` normalised with
-`Intl.DisplayNames`; Hardcover edition `language.language`). Review displays
-page count, language and a source link. Applying a selection populates only
-title, author, ISBN and pages, with confirmation before replacing an existing
-draft. Saving still runs the existing duplicate and domain validation and requires
-an explicit save. Notes, reading state, dates and ownership are preserved.
+server searches Hardcover and Google Books together, interleaves their ranked
+results, prefers Hardcover for duplicate ISBNs, and applies works-first edition
+ordering with at most four editions per work. Search returns up to 60 candidates
+per page and the client can load further pages. Hardcover title search resolves
+work IDs to individual editions; ISBN search filters editions by the supplied
+identifier. Results show source, ISBN, publisher, date, format and, when known,
+language (Google `volumeInfo.language` normalised with `Intl.DisplayNames`;
+Hardcover edition `language.language`). Review displays page count, language and
+a source link. Applying a selection populates only title, author, ISBN and pages,
+with confirmation before replacing an existing draft. Saving still runs the
+existing duplicate and domain validation and requires an explicit save. Notes,
+reading state, dates and ownership are preserved.
 
 The authenticated Edge Function sends only search text to providers. Tokens remain
 server-side. Each provider call times out after eight seconds; there are at most
-two Hardcover requests plus one Google fallback per lookup. Unknown/invalid ISBN
-and page counts remain empty. Errors do not include raw provider responses or
+two Hardcover requests plus one Google Books request per lookup, run together
+with partial results retained if one provider is unavailable or out of budget.
+Unknown/invalid ISBN and page counts remain empty. Errors do not include raw provider responses or
 credentials. Responses use no-store. Storybook previews cannot invoke lookup.
 
 Migration 20261217000200 adds an atomic ten-searches-per-minute account budget,
