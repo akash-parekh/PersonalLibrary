@@ -161,3 +161,51 @@ test("group matching editions without merging other authors or anonymous titles"
 	);
 	assert.equal(groups[0][1].isbn, second.isbn);
 });
+
+import { libraryMatch } from "../src/features/metadata/catalogue-match.ts";
+
+test("catalogue results match existing library records by ISBN or title and author", () => {
+	const record = {
+		...emptyBook,
+		id: "saved",
+		title: "Assassin’s Apprentice",
+		author: "Robin Hobb",
+		isbn: "9780306406157",
+		createdAt: "",
+	};
+	const sameIsbn = {
+		...candidate,
+		title: "Different edition title",
+		author: "Different author",
+		isbn: "978-0-306-40615-7",
+	};
+	assert.equal(libraryMatch(sameIsbn, [record], [])?.book.id, "saved");
+	assert.equal(libraryMatch(sameIsbn, [], [record])?.archived, true);
+	assert.equal(libraryMatch(sameIsbn, [record], [], "saved"), undefined);
+	const sameWork = {
+		...candidate,
+		title: "  assassin's apprentice ",
+		author: "",
+		isbn: "",
+	};
+	assert.equal(libraryMatch(sameWork, [record], []), undefined);
+	const sameTitleAuthor = {
+		...candidate,
+		title: "  ASSASSIN’S   APPRENTICE ",
+		author: "robin hobb",
+		isbn: "",
+	};
+	assert.equal(libraryMatch(sameTitleAuthor, [record], [])?.book.id, "saved");
+	assert.equal(
+		libraryMatch(
+			{ ...sameTitleAuthor, author: "Another Writer" },
+			[record],
+			[],
+		),
+		undefined,
+	);
+	assert.equal(
+		libraryMatch({ ...candidate, title: "New", author: "", isbn: "" }, [], []),
+		undefined,
+	);
+});

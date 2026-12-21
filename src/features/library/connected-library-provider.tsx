@@ -348,6 +348,7 @@ export function ConnectedLibraryProvider({
 					archived_at: restore ? null : new Date().toISOString(),
 				}),
 			),
+		remove: (book) => mutate(() => repository.remove(book.id, book.version!)),
 		addWish: (title, priority) =>
 			mutate(async () =>
 				check(

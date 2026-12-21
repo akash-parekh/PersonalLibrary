@@ -4,6 +4,7 @@ import { type FormEvent, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { supabase } from "@/backend/supabase";
 import { Button } from "@/components/ui/button";
+import { useSnackbar } from "@/components/ui/snackbar/snackbar-context";
 import { useAuth } from "@/features/auth/auth-context";
 import type { BookInput } from "@/features/library/book-model";
 import {
@@ -18,9 +19,11 @@ import {
 	BookGridSkeleton,
 } from "@/features/library/components/library-ui";
 import styles from "@/features/library/components/library-ui.module.css";
+import { QuickLogButton } from "@/features/library/components/quick-log-picker";
 import { LibraryContext } from "@/features/library/library-context";
 import type { Candidate } from "../../../supabase/functions/metadata-lookup/providers";
 import { androidScanner, scanBook } from "./android-scan";
+import { libraryMatch } from "./catalogue-match";
 import css from "./catalogue-search.module.css";
 import { editionGroups } from "./edition-groups";
 import { isbnMatch, scanFailure } from "./isbn-scan";
@@ -142,6 +145,7 @@ export function CatalogueSearch({
 	initialQuery = "",
 	editingId,
 	lookupPreview,
+	onSearchActiveChange,
 }: {
 	disabled: boolean;
 	current: BookInput;
@@ -152,13 +156,23 @@ export function CatalogueSearch({
 	onSelect: (value: BookInput) => boolean;
 	// Story-only injected lookup never invokes a real provider.
 	lookupPreview?: (query: string) => Promise<LookupResult>;
+	onSearchActiveChange?: (active: boolean) => void;
 }) {
 	const auth = useAuth();
 	const disabled = externallyDisabled || (!auth && !lookupPreview);
 	const [query, setQuery] = useState(initialQuery);
 	const [busy, setBusy] = useState(false);
 	const library = useContext(LibraryContext);
+	const libraryRef = useRef(library);
+	const { showSnackbar } = useSnackbar();
 	const [scanning, setScanning] = useState(false);
+	const searching = query.trim().length >= 2;
+	useEffect(() => {
+		libraryRef.current = library;
+	}, [library]);
+	useEffect(() => {
+		onSearchActiveChange?.(searching);
+	}, [searching, onSearchActiveChange]);
 	const code = normalizeIsbn(query);
 	const isIsbn = validIsbn(code);
 	const duplicate = isIsbn
@@ -262,6 +276,52 @@ export function CatalogueSearch({
 				);
 		} finally {
 			if (request === generation.current) setBusy(false);
+		}
+	}
+	async function addCandidate(result: Candidate, wishlist: boolean) {
+		if (!library) return;
+		const input = reviewedMetadata(
+			emptyBook,
+			result,
+			metadataFields.filter((field) => !!result[field]),
+			retrievedAt,
+			true,
+		);
+		input.ownership = wishlist ? "Want to Buy" : "Owned";
+		const error = Object.values(
+			validateBook(input, [
+				...library.books,
+				...(library.collection?.archived ?? []),
+			]),
+		)[0];
+		if (error) {
+			setMessage(error);
+			return;
+		}
+		setMessage("");
+		setBusy(true);
+		try {
+			const id = await library.saveBook(input);
+			const destination = wishlist ? "wishlist" : "library";
+			showSnackbar({
+				message: `Added ${result.title} to your ${destination}.`,
+				...(library.collection?.remove
+					? {
+							actionLabel: "Undo",
+							onAction: async () => {
+								const current = libraryRef.current;
+								const book = current?.books.find((item) => item.id === id);
+								if (!book || !current?.collection?.remove) return;
+								await current.collection.remove(book);
+								setMessage(`Removed ${result.title} from your library.`);
+							},
+						}
+					: {}),
+			});
+		} catch {
+			setMessage("Couldn’t save this book. Review the edition or try again.");
+		} finally {
+			setBusy(false);
 		}
 	}
 	return (
@@ -396,6 +456,15 @@ export function CatalogueSearch({
 						const first = group[0];
 						const groupId = first.source + "-" + first.id;
 						const result = group[editions[groupId] ?? 0] ?? first;
+						const existing =
+							library && !refreshing && !lookupPreview
+								? libraryMatch(
+										result,
+										library.books,
+										library.collection?.archived ?? [],
+										editingId,
+									)
+								: undefined;
 						return (
 							<article className={styles.cardShell} key={groupId}>
 								<div className={styles.card}>
@@ -462,98 +531,93 @@ export function CatalogueSearch({
 								</p>
 								<MetadataSource metadata={result} />
 								<div className={styles.shelfActions}>
-									{library &&
-										!refreshing &&
-										!library.drafts.new &&
-										!lookupPreview &&
-										(showManualLink ? ["library", "wish"] : ["library"]).map(
-											(destination) => (
-												<Button
-													key={destination}
-													variant={
-														destination === "wish" ? "secondary" : "primary"
-													}
-													disabled={
-														disabled ||
-														busy ||
-														scanning ||
-														library.sync?.readOnly
-													}
-													onClick={async () => {
-														const wishlist = destination === "wish";
-														const input = reviewedMetadata(
-															emptyBook,
-															result,
-															metadataFields.filter((field) => !!result[field]),
-															retrievedAt,
-															true,
-														);
-														if (wishlist) input.ownership = "Want to Buy";
-														const error = Object.values(
-															validateBook(input, [
-																...library.books,
-																...(library.collection?.archived ?? []),
-															]),
-														)[0];
-														if (error) {
-															setMessage(error);
-															return;
+									{existing ? (
+										<>
+											<p className={css.hint}>
+												{existing.archived
+													? "Already archived. Restore it from Settings → Archived books."
+													: existing.book.ownership === "Want to Buy"
+														? `On your wishlist · ${existing.book.reading}`
+														: `In your library · ${existing.book.ownership} · ${existing.book.reading}`}
+											</p>
+											{!existing.archived && (
+												<>
+													<QuickLogButton
+														book={existing.book}
+														showLabel
+														label="Set status"
+													/>
+													<Link
+														className={
+															styles.actionLink + " " + styles.secondaryLink
 														}
-														setBusy(true);
-														try {
-															await library.saveBook(input);
-															setMessage(
-																"Added " +
-																	result.title +
-																	(wishlist
-																		? " to your wishlist."
-																		: " to your library."),
-															);
-															setSearched(false);
-															setResults([]);
-														} catch {
-															setMessage(
-																"Couldn’t save this book. Review the edition or try again.",
-															);
-														} finally {
-															setBusy(false);
+														to={"/library/" + existing.book.id}
+													>
+														View book
+													</Link>
+												</>
+											)}
+										</>
+									) : (
+										<>
+											{library &&
+												!refreshing &&
+												!library.drafts.new &&
+												!lookupPreview &&
+												(showManualLink
+													? ["library", "wish"]
+													: ["library"]
+												).map((destination) => (
+													<Button
+														key={destination}
+														variant={
+															destination === "wish" ? "secondary" : "primary"
 														}
-													}}
-												>
-													{destination === "wish"
-														? "Save to wishlist"
-														: "Add to library"}
-												</Button>
-											),
-										)}
-									<Button
-										variant="secondary"
-										disabled={disabled || busy || scanning}
-										aria-label={[
-											"Review edition",
-											result.title,
-											result.published,
-											result.format,
-											result.isbn,
-										]
-											.filter(Boolean)
-											.join(", ")}
-										onClick={(event) => {
-											origin.current = event.currentTarget;
-											setSelected(result);
-											setUseCover(false);
-											setFields(
-												metadataFields.filter(
-													(field) =>
-														Boolean(result[field]) &&
-														result[field] !== current[field],
-												),
-											);
-											requestAnimationFrame(() => review.current?.focus());
-										}}
-									>
-										Review edition
-									</Button>
+														disabled={
+															disabled ||
+															busy ||
+															scanning ||
+															library.sync?.readOnly
+														}
+														onClick={() =>
+															addCandidate(result, destination === "wish")
+														}
+													>
+														{destination === "wish"
+															? "Save to wishlist"
+															: "Add to library"}
+													</Button>
+												))}
+											<Button
+												variant="secondary"
+												disabled={disabled || busy || scanning}
+												aria-label={[
+													"Review edition",
+													result.title,
+													result.published,
+													result.format,
+													result.isbn,
+												]
+													.filter(Boolean)
+													.join(", ")}
+												onClick={(event) => {
+													origin.current = event.currentTarget;
+													setSelected(result);
+													setUseCover(false);
+													setFields(
+														metadataFields.filter(
+															(field) =>
+																Boolean(result[field]) &&
+																result[field] !== current[field],
+														),
+													);
+													requestAnimationFrame(() => review.current?.focus());
+												}}
+											>
+												Review edition
+											</Button>
+										</>
+									)}
 								</div>
 							</article>
 						);
