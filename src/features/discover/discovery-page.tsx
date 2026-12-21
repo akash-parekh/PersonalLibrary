@@ -1,6 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useOnlineStatus } from "@/components/shared/page-state/use-online-status";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
@@ -22,12 +22,37 @@ export default function DiscoverPage() {
 	const { books, drafts, setDraft, saving } = useLibrary();
 	const online = useOnlineStatus();
 	const navigate = useNavigate();
-	const [query, setQuery] = useState({ title: "", index: 0 });
-	const [searching, setSearching] = useState(false);
+	const [params, setParams] = useSearchParams();
+	const savedQuery = params.get("q") ?? "";
+	const [query, setQuery] = useState(() => ({ title: savedQuery, index: 0 }));
+	const [searching, setSearching] = useState(
+		() => savedQuery.trim().length >= 2,
+	);
 	const [limit, setLimit] = useState(6);
 	const [pendingDetails, setPendingDetails] = useState<BookInput | null>(null);
 	const { feed, status, refresh } = useTopRated(online);
 	const { matches, picks } = discoveryShelves(books, feed?.works ?? []);
+	function rememberQuery(value: string) {
+		if ((params.get("q") ?? "") === value) return;
+		setParams(
+			(previous) => {
+				const next = new URLSearchParams(previous);
+				if (value) next.set("q", value);
+				else next.delete("q");
+				return next;
+			},
+			{ replace: true },
+		);
+	}
+	function findEditions(title: string) {
+		setQuery((previous) => ({ title, index: previous.index + 1 }));
+		rememberQuery(title);
+		requestAnimationFrame(() =>
+			document
+				.querySelector<HTMLFormElement>("#catalogue form")
+				?.scrollIntoView({ block: "center" }),
+		);
+	}
 	function renderWork(item: Work, reason?: string) {
 		return (
 			<article key={item.key} className={styles.cardShell}>
@@ -58,15 +83,7 @@ export default function DiscoverPage() {
 					<Button
 						variant="secondary"
 						disabled={!online}
-						onClick={() => {
-							setQuery({ title: item.title, index: query.index + 1 });
-							requestAnimationFrame(() => {
-								const form =
-									document.querySelector<HTMLFormElement>("#catalogue form");
-								form?.scrollIntoView({ block: "center" });
-								form?.requestSubmit();
-							});
-						}}
+						onClick={() => findEditions(item.title)}
 					>
 						Find editions
 					</Button>
@@ -81,6 +98,7 @@ export default function DiscoverPage() {
 	}
 	function exitSearch() {
 		setQuery((previous) => ({ title: "", index: previous.index + 1 }));
+		rememberQuery("");
 		setSearching(false);
 		requestAnimationFrame(() => window.scrollTo({ top: 0 }));
 	}
@@ -203,10 +221,12 @@ export default function DiscoverPage() {
 				<CatalogueSearch
 					key={query.index}
 					initialQuery={query.title}
+					autoSearch
 					showManualLink
 					disabled={!online || Boolean(saving)}
 					current={drafts.new ?? emptyBook}
 					onSearchActiveChange={setSearching}
+					onQueryChange={rememberQuery}
 					onSelect={(details) => {
 						if (drafts.new) {
 							setPendingDetails(details);

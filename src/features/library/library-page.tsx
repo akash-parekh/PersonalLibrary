@@ -6,7 +6,7 @@ import {
 	X,
 } from "lucide-react";
 import { useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ownershipOptions, readingOptions } from "./book-model";
@@ -40,12 +40,42 @@ const insightsKey = "folio-library-insights";
 
 export default function LibraryPage() {
 	const { books, collection } = useLibrary();
-	const [query, setQuery] = useState("");
-	const [ownership, setOwnership] = useState("");
-	const [reading, setReading] = useState("");
-	const [genre, setGenre] = useState("");
-	const [sort, setSort] = useState("title");
-	const [list, setList] = useState(false);
+	const [params, setParams] = useSearchParams();
+	const query = params.get("q") ?? "";
+	const ownershipParam = params.get("ownership") ?? "";
+	const ownership = (ownershipOptions as readonly string[]).includes(
+		ownershipParam,
+	)
+		? ownershipParam
+		: "";
+	const readingParam = params.get("reading") ?? "";
+	const reading = (readingOptions as readonly string[]).includes(readingParam)
+		? readingParam
+		: "";
+	const genre = params.get("genre") ?? "";
+	const sortParam = params.get("sort") ?? "title";
+	const sort = Object.hasOwn(sortLabels, sortParam) ? sortParam : "title";
+	const list = params.get("view") === "list";
+	function update(patch: Record<string, string | null>) {
+		setParams(
+			(previous) => {
+				const next = new URLSearchParams(previous);
+				for (const [key, value] of Object.entries(patch)) {
+					if (value) next.set(key, value);
+					else next.delete(key);
+				}
+				return next;
+			},
+			{ replace: true },
+		);
+	}
+	const setQuery = (value: string) => update({ q: value || null });
+	const setOwnership = (value: string) => update({ ownership: value || null });
+	const setReading = (value: string) => update({ reading: value || null });
+	const setGenre = (value: string) => update({ genre: value || null });
+	const setSort = (value: string) =>
+		update({ sort: value === "title" ? null : value });
+	const setList = (value: boolean) => update({ view: value ? "list" : null });
 	const [open, setOpen] = useState(false);
 	const [insights, setInsights] = useState(() => {
 		try {
@@ -116,10 +146,7 @@ export default function LibraryPage() {
 					: a.title.localeCompare(b.title),
 		);
 	function clearFilters() {
-		setQuery("");
-		setOwnership("");
-		setReading("");
-		setGenre("");
+		update({ q: null, ownership: null, reading: null, genre: null });
 		setGenreSearch("");
 	}
 	return (

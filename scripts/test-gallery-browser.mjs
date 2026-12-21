@@ -300,6 +300,29 @@ try {
 				await button("Log status for Amber Sky").click();
 				await page.getByRole("dialog").waitFor();
 				await page.keyboard.press("Escape");
+				await button("Read (2)").click();
+				await page.waitForFunction(
+					() => new URLSearchParams(location.search).get("reading") === "Read",
+				);
+				assert.equal(await page.locator("article").count(), 2);
+				await page.reload();
+				await page.getByLabel("Search library").waitFor();
+				assert.equal(await page.locator("article").count(), 2);
+				await button("All books (12)").click();
+				await page.getByLabel("Search library").fill("Amber");
+				await page.waitForFunction(
+					() => new URLSearchParams(location.search).get("q") === "Amber",
+				);
+				assert.equal(await page.locator("article").count(), 1);
+				await page.reload();
+				await page.getByLabel("Search library").waitFor();
+				assert.equal(
+					await page.getByLabel("Search library").inputValue(),
+					"Amber",
+				);
+				assert.equal(await page.locator("article").count(), 1);
+				await button("Clear all").click();
+				assert.equal(await page.locator("article").count(), 12);
 			}
 			if (tab === "Discover") {
 				await page.locator('[data-placeholder="Cypress II"]').waitFor();
@@ -318,8 +341,25 @@ try {
 				await button("Search books ↓").click();
 				assert.equal(await page.locator("#catalogue input:focus").count(), 1);
 				await page.locator("#catalogue input").fill("Farseer Triology");
+				await page.waitForFunction(
+					() =>
+						new URLSearchParams(location.search).get("q") ===
+						"Farseer Triology",
+				);
 				await button("Search").click();
 				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page.reload();
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				assert.equal(
+					await page
+						.locator("#catalogue input[name=catalogue-query]")
+						.inputValue(),
+					"Farseer Triology",
+				);
+				assert.equal(
+					await page.getByRole("heading", { name: "Top rated" }).count(),
+					0,
+				);
 				assert.equal(
 					await page.getByRole("region", { name: "Recommendations" }).count(),
 					0,

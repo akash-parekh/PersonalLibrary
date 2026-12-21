@@ -149,7 +149,9 @@ export function CatalogueSearch({
 	initialQuery = "",
 	editingId,
 	lookupPreview,
+	autoSearch = false,
 	onSearchActiveChange,
+	onQueryChange,
 }: {
 	disabled: boolean;
 	current: BookInput;
@@ -160,7 +162,10 @@ export function CatalogueSearch({
 	onSelect: (value: BookInput) => boolean;
 	// Story-only injected lookup never invokes a real provider.
 	lookupPreview?: (query: string) => Promise<LookupResult>;
+	/** Runs the initial query once when mounted from a saved search. */
+	autoSearch?: boolean;
 	onSearchActiveChange?: (active: boolean) => void;
+	onQueryChange?: (query: string) => void;
 }) {
 	const auth = useAuth();
 	const disabled = externallyDisabled || (!auth && !lookupPreview);
@@ -203,6 +208,8 @@ export function CatalogueSearch({
 		? metadataFields.filter((key) => selected[key] !== current[key])
 		: [];
 	const review = useRef<HTMLHeadingElement>(null);
+	const formRef = useRef<HTMLFormElement>(null);
+	const autoSearched = useRef(false);
 	const generation = useRef(0);
 	useEffect(
 		() => () => {
@@ -210,6 +217,20 @@ export function CatalogueSearch({
 		},
 		[],
 	);
+	useEffect(() => {
+		if (
+			!autoSearch ||
+			autoSearched.current ||
+			disabled ||
+			initialQuery.trim().length < 2
+		)
+			return;
+		const frame = requestAnimationFrame(() => {
+			autoSearched.current = true;
+			formRef.current?.requestSubmit();
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [autoSearch, disabled, initialQuery]);
 	async function scan() {
 		if (disabled || busy || scanning || loadingMore) return;
 		const request = ++generation.current;
@@ -225,6 +246,7 @@ export function CatalogueSearch({
 				return;
 			}
 			setQuery(value);
+			onQueryChange?.(value);
 			setResults([]);
 			setSearched(false);
 			setSelected(null);
@@ -381,7 +403,12 @@ export function CatalogueSearch({
 			{!auth && !lookupPreview && (
 				<p>Catalogue lookup is unavailable in preview. Use manual entry.</p>
 			)}
-			<form className={css.search} onSubmit={search} aria-busy={busy}>
+			<form
+				ref={formRef}
+				className={css.search}
+				onSubmit={search}
+				aria-busy={busy}
+			>
 				<label className={styles.field}>
 					Search by title, author or ISBN
 					<input
@@ -390,7 +417,9 @@ export function CatalogueSearch({
 						className={styles.control}
 						value={query}
 						onChange={(e) => {
-							setQuery(e.target.value);
+							const value = e.target.value;
+							setQuery(value);
+							onQueryChange?.(value);
 							setResults([]);
 							setSearched(false);
 							setSelected(null);
