@@ -296,6 +296,14 @@ try {
 				await page.locator("#catalogue input").fill("Farseer Triology");
 				await button("Search").click();
 				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				assert.equal(
+					await page.getByRole("region", { name: "Recommendations" }).count(),
+					0,
+				);
+				assert.equal(
+					await page.getByRole("heading", { name: "Top rated" }).count(),
+					0,
+				);
 				await page.getByText("Save a series to Wishlist").click();
 				await page.getByLabel("Series name").fill("Farseer Trilogy");
 				await button("Save series").click();
@@ -309,18 +317,29 @@ try {
 				assert.equal(await page.locator("#catalogue article").count(), 1);
 				await selector.selectOption("1");
 				await page.getByText(/ISBN 9780140328721/).waitFor();
-				await button("Save to wishlist").click();
-				await page.getByText("Added Saltwind to your wishlist.").waitFor();
-				assert.equal(books.at(-1).ownership, "Want to Buy");
-				assert.equal(books.at(-1).isbn, "9780140328721");
-				await button("Find editions").click();
-				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
 				await page
 					.getByRole("button", { name: /Review edition/ })
 					.first()
 					.click();
 				await page
 					.getByRole("heading", { name: "Review this edition" })
+					.waitFor();
+				await button("Back to results").click();
+				await button("Save to wishlist").click();
+				await page.getByText("Added Saltwind to your wishlist.").waitFor();
+				assert.equal(books.at(-1).ownership, "Want to Buy");
+				assert.equal(books.at(-1).isbn, "9780140328721");
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page
+					.getByRole("button", { name: "Set status for Saltwind" })
+					.waitFor();
+				await page.getByText(/On your wishlist/).waitFor();
+				await button("Back to recommendations").click();
+				await page.getByRole("heading", { name: "Top rated" }).waitFor();
+				await button("Find editions").click();
+				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page
+					.getByRole("button", { name: "Set status for Saltwind" })
 					.waitFor();
 			}
 			if (tab === "Wishlist") {
