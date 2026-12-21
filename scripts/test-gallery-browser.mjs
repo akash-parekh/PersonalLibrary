@@ -270,6 +270,13 @@ try {
 				await button("Mystery (1)").click();
 				assert.equal(await page.locator("article").count(), 1);
 				await button("Mystery (1)").click();
+				await page.getByLabel("Ownership").selectOption("Want to Buy");
+				assert.equal(await page.locator("article").count(), 6);
+				await page.getByLabel("Ownership").selectOption("");
+				await button("Read (2)").click();
+				assert.equal(await page.locator("article").count(), 2);
+				await button("All books (12)").click();
+				assert.equal(await page.locator("article").count(), 12);
 				await button("Filters").click();
 				await button("List view").click();
 				await button("Grid view").click();
