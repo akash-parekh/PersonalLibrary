@@ -409,6 +409,15 @@ try {
 				await button("Load more results").click();
 				await page.getByRole("heading", { name: "Silt Tide" }).waitFor();
 				assert.equal(await button("Load more results").count(), 0);
+				await button("Add with status").click();
+				await page.getByRole("heading", { name: "Add with status" }).waitFor();
+				await page.getByRole("radio", { name: /^Reading/ }).check();
+				await button("Add book").click();
+				await page.getByText("Added Silt Tide to your library.").waitFor();
+				assert.equal(books.at(-1).title, "Silt Tide");
+				assert.equal(books.at(-1).ownership, "Owned");
+				assert.equal(books.at(-1).reading, "Reading");
+				await page.getByText(/In your library · Owned · Reading/).waitFor();
 				await button("Back to recommendations").click();
 				await page.getByRole("heading", { name: "Top rated" }).waitFor();
 				await button("Find editions").click();

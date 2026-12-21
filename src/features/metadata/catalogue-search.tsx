@@ -1,9 +1,19 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { ScanBarcode, Search } from "lucide-react";
-import { type FormEvent, useContext, useEffect, useRef, useState } from "react";
+import {
+	type FormEvent,
+	useContext,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from "react";
 import { Link } from "react-router";
 import { supabase } from "@/backend/supabase";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog/Dialog";
+import { FieldError } from "@/components/ui/field/FieldError";
+import { RadioGroup } from "@/components/ui/radio-group/RadioGroup";
 import { useSnackbar } from "@/components/ui/snackbar/snackbar-context";
 import { useAuth } from "@/features/auth/auth-context";
 import type { BookInput } from "@/features/library/book-model";
@@ -13,6 +23,7 @@ import {
 	validateBook,
 	validIsbn,
 } from "@/features/library/book-model";
+import dialogs from "@/features/library/components/book-dialogs.module.css";
 import {
 	BookFace,
 	BookGrid,
@@ -21,6 +32,10 @@ import {
 import styles from "@/features/library/components/library-ui.module.css";
 import { QuickLogButton } from "@/features/library/components/quick-log-picker";
 import { LibraryContext } from "@/features/library/library-context";
+import {
+	ownershipChoices,
+	readingChoices,
+} from "@/features/library/status-options";
 import type { Candidate } from "../../../supabase/functions/metadata-lookup/providers";
 import { androidScanner, scanBook } from "./android-scan";
 import { libraryMatch } from "./catalogue-match";
@@ -67,6 +82,97 @@ const labels: Record<MetadataField, string> = {
 	genre: "Genre",
 	series: "Series",
 };
+type AddStatus = Pick<BookInput, "ownership" | "reading">;
+const libraryStatus: AddStatus = { ownership: "Owned", reading: "Untracked" };
+const wishlistStatus: AddStatus = {
+	ownership: "Want to Buy",
+	reading: "Untracked",
+};
+function AddStatusDialog({
+	result,
+	disabled,
+	onClose,
+	onAdd,
+}: {
+	result: Candidate;
+	disabled: boolean;
+	onClose: () => void;
+	onAdd: (status: AddStatus) => Promise<string | null>;
+}) {
+	const formId = useId();
+	const [ownership, setOwnership] = useState<AddStatus["ownership"]>("Owned");
+	const [reading, setReading] = useState<AddStatus["reading"]>("Untracked");
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	async function save(event: FormEvent) {
+		event.preventDefault();
+		if (disabled || busy) return;
+		setBusy(true);
+		setError("");
+		const failure = await onAdd({ ownership, reading });
+		setBusy(false);
+		if (failure) setError(failure);
+		else onClose();
+	}
+	return (
+		<Dialog
+			open
+			onClose={() => {
+				if (!busy) onClose();
+			}}
+			title="Add with status"
+			description="Ownership and reading status are saved separately."
+			placement="sheet"
+			dismissible={!busy}
+			footer={
+				<>
+					<Button variant="secondary" disabled={busy} onClick={onClose}>
+						Cancel
+					</Button>
+					<Button
+						type="submit"
+						form={formId}
+						loading={busy}
+						loadingText="Adding…"
+						disabled={disabled || busy}
+					>
+						Add book
+					</Button>
+				</>
+			}
+		>
+			<div className={dialogs.bookHeader}>
+				<span className={dialogs.bookTitle}>{result.title}</span>
+				{result.author && (
+					<span className={dialogs.bookAuthor}>{result.author}</span>
+				)}
+			</div>
+			<form id={formId} className={dialogs.form} onSubmit={save}>
+				<RadioGroup
+					legend="Ownership"
+					name={`add-ownership-${result.source}-${result.id}`}
+					value={ownership}
+					options={ownershipChoices}
+					onChange={(value) => setOwnership(value as AddStatus["ownership"])}
+					disabled={disabled || busy}
+				/>
+				<RadioGroup
+					legend="Reading status"
+					name={`add-reading-${result.source}-${result.id}`}
+					value={reading}
+					options={readingChoices}
+					onChange={(value) => setReading(value as AddStatus["reading"])}
+					disabled={disabled || busy}
+				/>
+				{error && (
+					<div role="alert">
+						<FieldError>{error}</FieldError>
+					</div>
+				)}
+			</form>
+		</Dialog>
+	);
+}
 function SaveSeries({
 	suggestion,
 	disabled,
@@ -200,6 +306,7 @@ export function CatalogueSearch({
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [message, setMessage] = useState("");
 	const [selected, setSelected] = useState<Candidate | null>(null);
+	const [statusTarget, setStatusTarget] = useState<Candidate | null>(null);
 	const [useCover, setUseCover] = useState(false);
 	const [fields, setFields] = useState<MetadataField[]>([]);
 	const [retrievedAt, setRetrievedAt] = useState("");
@@ -349,8 +456,11 @@ export function CatalogueSearch({
 			if (request === generation.current) setLoadingMore(false);
 		}
 	}
-	async function addCandidate(result: Candidate, wishlist: boolean) {
-		if (!library) return;
+	async function addCandidate(
+		result: Candidate,
+		status: AddStatus,
+	): Promise<string | null> {
+		if (!library) return "Library is unavailable.";
 		const input = reviewedMetadata(
 			emptyBook,
 			result,
@@ -358,7 +468,8 @@ export function CatalogueSearch({
 			retrievedAt,
 			true,
 		);
-		input.ownership = wishlist ? "Want to Buy" : "Owned";
+		input.ownership = status.ownership;
+		input.reading = status.reading;
 		const error = Object.values(
 			validateBook(input, [
 				...library.books,
@@ -367,13 +478,14 @@ export function CatalogueSearch({
 		)[0];
 		if (error) {
 			setMessage(error);
-			return;
+			return error;
 		}
 		setMessage("");
 		setBusy(true);
 		try {
 			const id = await library.saveBook(input);
-			const destination = wishlist ? "wishlist" : "library";
+			const destination =
+				status.ownership === "Want to Buy" ? "wishlist" : "library";
 			showSnackbar({
 				message: `Added ${result.title} to your ${destination}.`,
 				...(library.collection?.remove
@@ -389,8 +501,12 @@ export function CatalogueSearch({
 						}
 					: {}),
 			});
+			return null;
 		} catch {
-			setMessage("Couldn’t save this book. Review the edition or try again.");
+			const failure =
+				"Couldn’t save this book. Review the edition or try again.";
+			setMessage(failure);
+			return failure;
 		} finally {
 			setBusy(false);
 		}
@@ -662,15 +778,38 @@ export function CatalogueSearch({
 															loadingMore ||
 															library.sync?.readOnly
 														}
-														onClick={() =>
-															addCandidate(result, destination === "wish")
-														}
+														onClick={() => {
+															void addCandidate(
+																result,
+																destination === "wish"
+																	? wishlistStatus
+																	: libraryStatus,
+															);
+														}}
 													>
 														{destination === "wish"
 															? "Save to wishlist"
 															: "Add to library"}
 													</Button>
 												))}
+											{library &&
+												!refreshing &&
+												!library.drafts.new &&
+												!lookupPreview && (
+													<Button
+														variant="secondary"
+														disabled={
+															disabled ||
+															busy ||
+															scanning ||
+															loadingMore ||
+															library.sync?.readOnly
+														}
+														onClick={() => setStatusTarget(result)}
+													>
+														Add with status
+													</Button>
+												)}
 											<Button
 												variant="secondary"
 												disabled={disabled || busy || scanning || loadingMore}
@@ -854,6 +993,20 @@ export function CatalogueSearch({
 						Apply reviewed metadata
 					</Button>
 				</div>
+			)}
+			{statusTarget && (
+				<AddStatusDialog
+					result={statusTarget}
+					disabled={
+						disabled ||
+						busy ||
+						scanning ||
+						loadingMore ||
+						Boolean(library?.sync?.readOnly)
+					}
+					onClose={() => setStatusTarget(null)}
+					onAdd={(status) => addCandidate(statusTarget, status)}
+				/>
 			)}
 		</section>
 	);
