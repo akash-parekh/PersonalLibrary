@@ -209,3 +209,22 @@ test("catalogue results match existing library records by ISBN or title and auth
 		undefined,
 	);
 });
+
+test("catalogue matches prefer exact editions across active and archived books", () => {
+	const saved = {
+		...emptyBook,
+		id: "saved",
+		title: "Book",
+		author: "Author",
+		isbn: "9780306406157",
+	};
+	const other = { ...saved, id: "other", isbn: "9780140328721" };
+	const unknown = { ...saved, id: "unknown", isbn: "" };
+	assert.equal(libraryMatch(saved, [other], []), undefined);
+	assert.equal(libraryMatch(saved, [other, saved], [])?.book.id, "saved");
+	assert.deepEqual(libraryMatch(saved, [unknown], [saved]), {
+		book: saved,
+		archived: true,
+	});
+	assert.equal(libraryMatch(saved, [unknown], [])?.book.id, "unknown");
+});

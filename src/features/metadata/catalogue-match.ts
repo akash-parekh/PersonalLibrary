@@ -17,15 +17,22 @@ export function libraryMatch(
 	const code = candidate.isbn ? isbnIdentity(candidate.isbn) : "";
 	const title = normalize(candidate.title);
 	const author = normalize(candidate.author ?? "");
-	const matches = (book: Book) =>
-		book.id !== editingId &&
-		((Boolean(code) && isbnIdentity(book.isbn) === code) ||
-			(Boolean(author) &&
-				normalize(book.title) === title &&
-				normalize(book.author) === author));
-	const active = books.find(matches);
-	if (active) return { book: active, archived: false };
-	const hidden = archived.find(matches);
-	if (hidden) return { book: hidden, archived: true };
-	return undefined;
+	function find(matches: (book: Book) => boolean) {
+		const eligible = (book: Book) => book.id !== editingId && matches(book);
+		const active = books.find(eligible);
+		if (active) return { book: active, archived: false };
+		const hidden = archived.find(eligible);
+		if (hidden) return { book: hidden, archived: true };
+	}
+	if (code) {
+		const exact = find((book) => isbnIdentity(book.isbn) === code);
+		if (exact) return exact;
+	}
+	if (!author) return undefined;
+	return find(
+		(book) =>
+			(!code || !isbnIdentity(book.isbn)) &&
+			normalize(book.title) === title &&
+			normalize(book.author) === author,
+	);
 }

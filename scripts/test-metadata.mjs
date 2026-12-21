@@ -7,6 +7,7 @@ import {
 	isbn,
 	languageName,
 	lookup,
+	MAX_SEARCH_PAGE,
 	mergeCandidates,
 	SEARCH_PAGE_SIZE,
 } from "../supabase/functions/metadata-lookup/providers.ts";
@@ -449,4 +450,20 @@ test("cover mapping upgrades Google links and rejects unexpected hosts, keys and
 		})[0].image,
 		undefined,
 	);
+});
+
+test("a full final page never advertises an invalid next page", async () => {
+	const items = Array.from({ length: 20 }, (_, id) => ({
+		id: String(id),
+		volumeInfo: { title: "Book " + id },
+	}));
+	const result = await lookup(
+		"books",
+		{ google: "fixture" },
+		async () => Response.json({ items }),
+		undefined,
+		{ page: MAX_SEARCH_PAGE },
+	);
+	assert.equal(result.results.length, items.length);
+	assert.equal(result.hasMore, false);
 });

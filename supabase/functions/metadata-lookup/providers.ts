@@ -395,6 +395,6 @@ export async function lookup(
 	return {
 		results,
 		warnings,
-		hasMore: hardcover.hasMore || google.hasMore,
+		hasMore: page < MAX_SEARCH_PAGE && (hardcover.hasMore || google.hasMore),
 	};
 }
