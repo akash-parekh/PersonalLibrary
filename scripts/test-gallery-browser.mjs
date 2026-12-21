@@ -192,6 +192,12 @@ try {
 					});
 					return json([book]);
 				}
+				if (req.method() === "DELETE") {
+					const index = books.findIndex(
+						(b) => "eq." + b.id === u.searchParams.get("id"),
+					);
+					return json(index < 0 ? [] : books.splice(index, 1));
+				}
 				return json(
 					u.searchParams.get("archived_at") === "not.is.null" ? [] : books,
 				);
@@ -332,6 +338,14 @@ try {
 					.getByRole("heading", { name: "Review this edition" })
 					.waitFor();
 				await button("Back to results").click();
+				await button("Add to library").click();
+				await page.getByText("Added Saltwind to your library.").waitFor();
+				assert.equal(books.at(-1).ownership, "Owned");
+				assert.equal(books.at(-1).reading, "Untracked");
+				await page.getByText(/In your library · Owned · Untracked/).waitFor();
+				await button("Undo").click();
+				await page.getByText("Removed Saltwind from your library.").waitFor();
+				await button("Add to library").waitFor();
 				await button("Save to wishlist").click();
 				await page.getByText("Added Saltwind to your wishlist.").waitFor();
 				assert.equal(books.at(-1).ownership, "Want to Buy");
