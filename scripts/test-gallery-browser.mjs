@@ -276,9 +276,10 @@ try {
 				await button("Mystery (1)").click();
 				assert.equal(await page.locator("article").count(), 1);
 				await button("Mystery (1)").click();
-				await page.getByLabel("Ownership").selectOption("Want to Buy");
+				const ownership = page.locator("#shelf-filters select");
+				await ownership.selectOption("Want to Buy");
 				assert.equal(await page.locator("article").count(), 6);
-				await page.getByLabel("Ownership").selectOption("");
+				await ownership.selectOption("");
 				await button("Read (2)").click();
 				assert.equal(await page.locator("article").count(), 2);
 				await button("All books (12)").click();
@@ -405,7 +406,12 @@ try {
 				await page.getByLabel("Purchase priority").selectOption("High");
 				assert.equal(await page.locator("article").count(), 1);
 				await button("Mark as owned").click();
-				await button("Undo").click();
+				await page.getByText(/Marked as owned/).waitFor();
+				await page
+					.getByRole("status")
+					.filter({ hasText: "Marked as owned" })
+					.getByRole("button", { name: "Undo", exact: true })
+					.click();
 				await page.getByRole("heading", { name: "High Tide" }).waitFor();
 			}
 			console.log(theme, tab, "passed");
