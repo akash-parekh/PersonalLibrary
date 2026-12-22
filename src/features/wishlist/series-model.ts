@@ -23,8 +23,8 @@ export function seriesKey(title: string) {
 		.replace(/^the /, "");
 }
 
-export function bookSeriesKey(book: Pick<Book, "series" | "metadata">) {
-	return seriesKey(book.series || book.metadata?.series || "");
+export function bookSeriesKey(book: Pick<Book, "series">) {
+	return seriesKey(book.series);
 }
 
 export function booksInSeries(books: readonly Book[], title: string) {

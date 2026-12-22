@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { emptyBook } from "../library/book-model.ts";
+import { cleanBook, emptyBook } from "../library/book-model.ts";
+import { reviewedMetadata } from "../metadata/metadata-review.ts";
 import {
 	bookSeriesKey,
 	booksInSeries,
@@ -27,32 +28,31 @@ test("series keys match case, leading articles, ampersands and whitespace", () =
 	assert.equal(seriesKey("  "), "");
 });
 
-test("series matching uses the book series field then metadata fallback", () => {
-	const books = [
-		book("one", { series: "The Farseer Trilogy" }),
-		book("two", {
-			series: "",
-			metadata: {
-				series: "Farseer Trilogy",
-				source: "Hardcover",
-				id: "2",
-				url: "",
-				retrievedAt: "",
-				title: "Two",
-				author: "",
-				isbn: "",
-				totalPages: "",
-				genre: "",
-			},
-		}),
-		book("three", { series: "Another Series" }),
-		book("four", { series: "" }),
-	];
-	assert.equal(bookSeriesKey(books[1]), "farseer trilogy");
-	assert.deepEqual(
-		booksInSeries(books, "Farseer Trilogy").map((item) => item.id),
-		["one", "two"],
+const candidate = { title: "Two", series: "Farseer Trilogy" };
+
+test("declining the catalogue series keeps a read book out of progress", () => {
+	const saved = cleanBook(
+		reviewedMetadata(
+			book("two", { reading: "Read" }),
+			candidate,
+			["title"],
+			"",
+		),
 	);
+	assert.equal(saved.metadata.series, candidate.series);
+	assert.equal(bookSeriesKey(saved), "");
+	assert.equal(seriesProgress([saved], candidate.series).status, "empty");
+});
+
+test("clearing an accepted series removes the book even with metadata retained", () => {
+	const saved = reviewedMetadata(book("two"), candidate, ["series"], "");
+	const first = book("one", { series: "The Farseer Trilogy", reading: "Read" });
+	assert.equal(seriesProgress([first, saved], candidate.series).total, 2);
+	const cleared = cleanBook({ ...saved, series: " " });
+	assert.equal(cleared.metadata.series, candidate.series);
+	const books = [first, cleared, book("three", { series: "Another Series" })];
+	assert.deepEqual(booksInSeries(books, candidate.series), [first]);
+	assert.equal(seriesProgress(books, candidate.series).status, "complete");
 	assert.deepEqual(booksInSeries(books, ""), []);
 });
 
