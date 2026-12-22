@@ -1,6 +1,11 @@
 import { Search } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
-import { useBeforeUnload, useNavigate, useParams } from "react-router";
+import {
+	useBeforeUnload,
+	useNavigate,
+	useParams,
+	useSearchParams,
+} from "react-router";
 import { fileError } from "@/backend/covers";
 import NotFoundPage from "@/components/not-found-page";
 import { ErrorState } from "@/components/shared/page-state/PageState";
@@ -34,6 +39,10 @@ type PendingConfirm = {
 
 export default function EditBookPage() {
 	const { bookId } = useParams();
+	const [params] = useSearchParams();
+	const prefillSeries = bookId
+		? ""
+		: (params.get("series") ?? "").trim().slice(0, 200);
 	const online = useOnlineStatus();
 	const [coverError, setCoverError] = useState("");
 	const [saveError, setSaveError] = useState("");
@@ -45,7 +54,10 @@ export default function EditBookPage() {
 	const book = books.find((item) => item.id === bookId);
 	const baseVersion = useRef(book?.version);
 	const draftKey = bookId ?? "new";
-	const input = drafts[draftKey] ?? book ?? emptyBook;
+	const input =
+		drafts[draftKey] ??
+		book ??
+		(prefillSeries ? { ...emptyBook, series: prefillSeries } : emptyBook);
 	const [errors, setErrors] = useState<
 		Partial<Record<keyof BookInput, string>>
 	>({});
@@ -307,7 +319,10 @@ export default function EditBookPage() {
 						{field("author", "Author")}
 					</div>
 				</fieldset>
-				<details open={Boolean(bookId)} className={styles.optional}>
+				<details
+					open={Boolean(bookId) || Boolean(prefillSeries)}
+					className={styles.optional}
+				>
 					<summary>More details (optional)</summary>
 					<fieldset
 						disabled={!online || submitting || saving}
@@ -322,7 +337,7 @@ export default function EditBookPage() {
 								select("priority", "Purchase priority", priorityOptions)}
 						</div>
 					</fieldset>
-					<details className={styles.optional}>
+					<details open={Boolean(prefillSeries)} className={styles.optional}>
 						<summary>Edition and genre</summary>
 						<fieldset
 							className={styles.fields}

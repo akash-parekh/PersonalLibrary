@@ -11,7 +11,7 @@ import preview from "../../.storybook/preview";
 // Fictional fixtures stay in Storybook; production always starts empty.
 function SeedExamples() {
 	const seeded = useRef(false);
-	const { saveBook } = useLibrary();
+	const { saveBook, collection } = useLibrary();
 	const { pathname } = useLocation();
 	const navigate = useNavigate();
 	useEffect(() => {
@@ -23,6 +23,7 @@ function SeedExamples() {
 				title: "A fictional reading journey",
 				author: "Example Author",
 				genre: "Fiction",
+				series: "The Fictional Chronicles",
 				ownership: "Owned",
 				reading: "Reading",
 				totalPages: "300",
@@ -45,6 +46,7 @@ function SeedExamples() {
 				reading: "Want to Read",
 				genre: "Fiction",
 			});
+			await collection?.addWish("Fictional Chronicles", "Normal");
 			if (pathname.includes("reading-example"))
 				navigate(pathname.replace("reading-example", readingId), {
 					replace: true,
@@ -55,7 +57,7 @@ function SeedExamples() {
 				});
 		}
 		void seed();
-	}, [saveBook, pathname, navigate]);
+	}, [saveBook, collection, pathname, navigate]);
 	return null;
 }
 
@@ -126,6 +128,9 @@ export const PopulatedLibrary = meta.story({
 });
 export const PopulatedWishlist = meta.story({
 	args: { route: "/wishlist", populated: true },
+});
+export const PopulatedSeriesWishes = meta.story({
+	args: { route: "/wishlist?view=series", populated: true },
 });
 export const Details = meta.story({
 	args: { route: "/library/wishlist-example", populated: true },

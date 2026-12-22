@@ -12,6 +12,9 @@ const EditBookPage = lazy(() => import("@/features/library/edit-book-page"));
 const LibraryPage = lazy(() => import("@/features/library/library-page"));
 const Settingspage = lazy(() => import("@/features/settings/settings-page"));
 const WishlistPage = lazy(() => import("@/features/wishlist/wishlist-page"));
+const SeriesDetailsPage = lazy(
+	() => import("@/features/wishlist/series-details-page"),
+);
 
 export function AppRoutes() {
 	return (
@@ -30,7 +33,10 @@ export function AppRoutes() {
 				</Route>
 
 				<Route path="discover" element={<DiscoverPage />} />
-				<Route path="wishlist" element={<WishlistPage />} />
+				<Route path="wishlist">
+					<Route index element={<WishlistPage />} />
+					<Route path="series/:wishId" element={<SeriesDetailsPage />} />
+				</Route>
 				<Route path="settings" element={<Settingspage />} />
 
 				<Route path="*" element={<NotFoundPage />} />
