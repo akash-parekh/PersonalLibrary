@@ -8,7 +8,6 @@ import { useAuth } from "./auth-context";
 export function PasswordForm({ onDone }: { onDone?: () => void }) {
 	const auth = useAuth()!;
 	const online = useOnlineStatus();
-	const hasPassword = auth.providers.includes("email");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [saved, setSaved] = useState(false);
@@ -28,7 +27,7 @@ export function PasswordForm({ onDone }: { onDone?: () => void }) {
 		setError("");
 		try {
 			const current = String(data.get("current"));
-			if (!onDone && hasPassword) {
+			if (!onDone) {
 				const { error } = await supabase!.auth.signInWithPassword({
 					email: auth.email,
 					password: current,
@@ -37,7 +36,7 @@ export function PasswordForm({ onDone }: { onDone?: () => void }) {
 			}
 			const { error } = await supabase!.auth.updateUser({
 				password,
-				...(!onDone && hasPassword ? { current_password: current } : {}),
+				...(!onDone ? { current_password: current } : {}),
 			});
 			if (error) throw error;
 			form.reset();
@@ -58,15 +57,9 @@ export function PasswordForm({ onDone }: { onDone?: () => void }) {
 			<fieldset
 				className={styles.fieldset}
 				disabled={busy}
-				aria-label={
-					onDone
-						? "Reset password"
-						: hasPassword
-							? "Change password"
-							: "Set password"
-				}
+				aria-label={onDone ? "Reset password" : "Change password"}
 			>
-				{!onDone && hasPassword && (
+				{!onDone && (
 					<label className={styles.field}>
 						Current password
 						<input
@@ -79,7 +72,7 @@ export function PasswordForm({ onDone }: { onDone?: () => void }) {
 					</label>
 				)}
 				<label className={styles.field}>
-					{hasPassword ? "New password" : "Password"} (at least 8 characters)
+					New password (at least 8 characters)
 					<input
 						required
 						className={styles.control}
@@ -103,9 +96,7 @@ export function PasswordForm({ onDone }: { onDone?: () => void }) {
 			</fieldset>
 			{error && <p role="alert">{error}</p>}
 			{saved && (
-				<p role="status">
-					{hasPassword ? "Password changed." : "Password set."}
-				</p>
+				<p role="status">{onDone ? "Password reset." : "Password changed."}</p>
 			)}
 			{!online && <p role="status">Reconnect to update your password.</p>}
 			<div className={styles.actions}>
@@ -115,7 +106,7 @@ export function PasswordForm({ onDone }: { onDone?: () => void }) {
 					loading={busy}
 					loadingText="Saving…"
 				>
-					{hasPassword ? "Save password" : "Set password"}
+					Save password
 				</Button>
 			</div>
 		</form>

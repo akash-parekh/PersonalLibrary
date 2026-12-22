@@ -73,25 +73,37 @@ email-matching merge path for different addresses.
    URI `https://PROJECT_REF.supabase.co/auth/v1/callback`, replacing
    `PROJECT_REF` with the hosted project reference. Configure the OAuth consent
    screen and request only `openid`, email and profile scopes.
-2. Create an ignored `.env.google.local` at the repository root with permissions
-   `0600` containing only:
+2. Create an **Android** OAuth client in the same Google Cloud project. Use the
+   package name `app.folio.personallibrary` and add the SHA-1 fingerprint of the
+   debug keystore and of the Play app-signing key. A missing fingerprint is the
+   usual cause of a failed native sign-in. The Android client ID is not secret,
+   but it must exist and match the installed app.
+3. Create an ignored `.env.google.local` at the repository root with permissions
+   `0600` containing:
 
    ```dotenv
    GOOGLE_CLIENT_ID=<web client id>
    GOOGLE_CLIENT_SECRET=<web client secret>
+   GOOGLE_ANDROID_CLIENT_ID=<android client id>
    ```
 
-3. Run `node scripts/configure-google.mjs plan`, review the reported field names,
+4. Run `node scripts/configure-google.mjs plan`, review the reported field names,
    then run `node scripts/configure-google.mjs apply PROJECT_REF`. The script only
    changes `auth.external.google`, passes the secret in memory and never logs it.
-   Do not put the client secret in a `VITE_` variable, `deploy/pages` config,
-   Android build or commit.
-4. `pnpm verify:hosted` now requires the Google provider to be enabled. After
-   deploying, test live consent with an existing email/password account to
-   confirm the same books remain, then test a new Google account and set a
-   password from Settings. Google rejects OAuth inside Android WebViews, so the
-   Google button is hidden in the native Android shell until a native flow is
-   added; web Google users can set a password to sign in on Android.
+   The Supabase client ID list keeps the web client first and appends the Android
+   client. Do not put the client secret in a `VITE_` variable, `deploy/pages`
+   config, Android build or commit.
+5. Add the public web client ID to `.env.hosted.local` as
+   `GOOGLE_WEB_CLIENT_ID=<web client id>` so the native build can initialize
+   Credential Manager. This is public and is injected as
+   `VITE_GOOGLE_WEB_CLIENT_ID`; never add the secret there.
+6. `pnpm verify:hosted` now requires the Google provider to be enabled. After
+   deploying the web build, test live consent with an existing email/password
+   account to confirm the same books remain, then test a new Google account and
+   confirm it is not asked to create a password. Build and test the Android app
+   with the native Credential Manager flow before an Android release. Google
+   rejects OAuth inside Android WebViews, so the web redirect must not be used
+   there.
 
 For local testing, add `http://127.0.0.1:5173` and
 `http://127.0.0.1:54321/auth/v1/callback` to the local Google client, enable the
