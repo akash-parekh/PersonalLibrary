@@ -60,6 +60,45 @@ Use the isolated [Pages Auth configuration](../../deploy/pages/supabase/config.j
 3. For restricted testing, the [built-in sender](https://supabase.com/docs/guides/auth/auth-smtp) only delivers to organization team members. Brevo is configured separately using the procedure above. Review email rate limits and test delivery before wider distribution. Follow the [redirect guide](https://supabase.com/docs/guides/auth/redirect-urls).
 4. Keep `supabase/config.jsonc` local. Pushing it would introduce development redirects and disable email confirmation.
 
+## Google login
+
+Google login uses Supabase's Google OAuth provider. Existing email/password users
+who sign in with the same verified Google email keep their original user ID and
+library through Supabase automatic identity linking. Keep email confirmation
+enabled so only verified emails can be linked. Never build a separate
+email-matching merge path for different addresses.
+
+1. In Google Cloud, create a **Web application** OAuth client. Add the authorized
+   JavaScript origin `https://akash-parekh.github.io` and the authorized redirect
+   URI `https://PROJECT_REF.supabase.co/auth/v1/callback`, replacing
+   `PROJECT_REF` with the hosted project reference. Configure the OAuth consent
+   screen and request only `openid`, email and profile scopes.
+2. Create an ignored `.env.google.local` at the repository root with permissions
+   `0600` containing only:
+
+   ```dotenv
+   GOOGLE_CLIENT_ID=<web client id>
+   GOOGLE_CLIENT_SECRET=<web client secret>
+   ```
+
+3. Run `node scripts/configure-google.mjs plan`, review the reported field names,
+   then run `node scripts/configure-google.mjs apply PROJECT_REF`. The script only
+   changes `auth.external.google`, passes the secret in memory and never logs it.
+   Do not put the client secret in a `VITE_` variable, `deploy/pages` config,
+   Android build or commit.
+4. `pnpm verify:hosted` now requires the Google provider to be enabled. After
+   deploying, test live consent with an existing email/password account to
+   confirm the same books remain, then test a new Google account and set a
+   password from Settings. Google rejects OAuth inside Android WebViews, so the
+   Google button is hidden in the native Android shell until a native flow is
+   added; web Google users can set a password to sign in on Android.
+
+For local testing, add `http://127.0.0.1:5173` and
+`http://127.0.0.1:54321/auth/v1/callback` to the local Google client, enable the
+Google block in `supabase/config.jsonc` with the local client ID, set
+`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET`, and restart the local stack.
+Keep those local edits out of commits.
+
 ## Deploy and verify
 
 1. Check the database backup and [private cover restore procedure](COVERS.md) before modifying an existing project. Run `pnpm deploy:backend plan`. Inspect the remote reference, migration history and proposed SQL. A fresh project should have eight pending migrations. Stop on unexpected history or existing tables.

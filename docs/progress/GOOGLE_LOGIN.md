@@ -1,6 +1,7 @@
 # Google login plan
 
-Status: in progress (2026-12-22)
+Status: implemented on `feat/google-login` (2026-12-22); live Google consent
+requires hosted credentials and owner verification
 
 ## Goal
 
@@ -109,10 +110,26 @@ recovery process (out of scope here).
 
 ## Verification
 
-- `pnpm test:domain`
-- `pnpm test:hosted`
-- `pnpm test:hosted:browser` (if Chrome/Playwright is available)
-- `pnpm quality-check` before each commit
-- Manual live check after credentials are configured: existing email/password
-  user signs in with Google and confirms the same books remain; new Google user
-  signs in and can set a password from Settings.
+Passed locally on 2026-12-22:
+
+- `pnpm test:domain` — 14 tests, including auth redirect/error/provider helpers.
+- `pnpm test:hosted` — 4 tests, including Google-provider release gate.
+- `pnpm test:hosted:browser` — mocked Google authorize URL, redirect target,
+  cancellation message and offline disabled state.
+- `pnpm test:account` — existing account, password change, import/export and
+  recovery flows unchanged.
+- `supabase config validate` — local config valid.
+- `pnpm quality-check` before each commit.
+
+Manual checks still required once hosted Google credentials exist:
+
+1. Existing email/password Gmail user chooses **Continue with Google**, confirms
+   the same email and sees the same books, notes and covers under the same
+   account.
+2. New Google user signs in, sees the empty library, sets a password from
+   Settings and signs in with email/password.
+3. Cancelling Google consent returns to Folio with the cancellation message.
+4. Android shell hides the web Google button; a Google-only web user can set a
+   password and then sign in on Android.
+5. Rollback: disable the Google provider in Supabase or revert to the previous
+   web build; existing linked identities and password logins remain intact.
