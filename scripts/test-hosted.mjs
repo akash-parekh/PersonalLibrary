@@ -41,11 +41,12 @@ test("reject unsafe redirects, unexpected secrets and wrong key types", () => {
 test("release checks fail on autoconfirm, missing tables, exposed data or lookup", async (t) => {
 	let confirm = true,
 		table = 401,
-		edge = 401;
+		edge = 401,
+		google = true;
 	t.mock.method(globalThis, "fetch", async (url) => {
 		if (url.endsWith("/settings"))
 			return Response.json({
-				external: { email: true },
+				external: { email: true, google },
 				disable_signup: false,
 				mailer_autoconfirm: !confirm,
 			});
@@ -58,6 +59,9 @@ test("release checks fail on autoconfirm, missing tables, exposed data or lookup
 	confirm = false;
 	await assert.rejects(verifyBackend(config), /confirmation/);
 	confirm = true;
+	google = false;
+	await assert.rejects(verifyBackend(config), /Google/);
+	google = true;
 	for (table of [200, 404])
 		await assert.rejects(verifyBackend(config), /permission/);
 	table = 401;

@@ -15,10 +15,11 @@ export async function verifyBackend({ api, key }, confirm = true) {
 	const settings = await auth.json();
 	if (
 		settings.external?.email !== true ||
+		settings.external?.google !== true ||
 		settings.disable_signup !== false ||
 		settings.mailer_autoconfirm !== !confirm
 	)
-		throw new Error("Unexpected email sign-up or confirmation settings.");
+		throw new Error("Unexpected email, Google or confirmation settings.");
 	for (const table of [
 		"books",
 		"series_wishes",
