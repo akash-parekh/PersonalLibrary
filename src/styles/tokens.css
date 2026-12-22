@@ -17,6 +17,12 @@
 	--color-danger: #b42318;
 	--color-on-danger: #ffffff;
 
+	/* Google sign-in mark */
+	--color-google-blue: #4285f4;
+	--color-google-green: #34a853;
+	--color-google-yellow: #fbbc04;
+	--color-google-red: #ea4335;
+
 	/* Semantic status and interaction */
 	--color-focus-ring: var(--color-accent);
 	--color-error-text: #b42318;

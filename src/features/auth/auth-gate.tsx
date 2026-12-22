@@ -1,3 +1,4 @@
+import { Capacitor } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { BookOpen } from "lucide-react";
 import {
@@ -16,6 +17,12 @@ import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
 import styles from "@/features/library/components/library-ui.module.css";
 import { clearOwner, selectOwner } from "@/offline/snapshot";
 import { AuthContext } from "./auth-context";
+import {
+	authProviders,
+	authRedirectError,
+	authRedirectUrl,
+} from "./auth-helpers";
+import { GoogleMark } from "./google-mark";
 import { PasswordForm } from "./password-form";
 
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -25,9 +32,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 	const expire = useCallback(() => setLocked(true), []);
 	const [recover, setRecover] = useState(false);
 	const [error, setError] = useState(() =>
-		/(?:#|&|[?])error=/.test(location.hash + location.search)
-			? "This email link is invalid or expired. Request a fresh link."
-			: "",
+		authRedirectError(location.search, location.hash),
 	);
 	useEffect(() => {
 		if (!supabase) return;
@@ -116,6 +121,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 				expire,
 				email: user.email ?? "",
 				userId: user.id,
+				providers: authProviders(user),
 				signOut,
 			}}
 		>
@@ -165,12 +171,42 @@ function SignIn({
 	const online = useOnlineStatus();
 	const [signup, setSignup] = useState(false);
 	const [busy, setBusy] = useState(false);
+	const [googleBusy, setGoogleBusy] = useState(false);
 	const [error, setError] = useState(initialError);
 	const [message, setMessage] = useState("");
 	const [confirmDiscard, setConfirmDiscard] = useState(false);
+	const [confirmGoogle, setConfirmGoogle] = useState(false);
+	const pending = busy || googleBusy;
+	const googleEnabled = !Capacitor.isNativePlatform();
+	async function signInWithGoogle() {
+		if (pending || !online) return;
+		setGoogleBusy(true);
+		setError("");
+		setMessage("");
+		try {
+			const { error } = await supabase!.auth.signInWithOAuth({
+				provider: "google",
+				options: {
+					redirectTo: authRedirectUrl(
+						import.meta.env.VITE_SITE_URL,
+						location.origin,
+					),
+					queryParams: { prompt: "select_account" },
+				},
+			});
+			if (error) throw error;
+		} catch (error) {
+			setError(
+				error instanceof Error
+					? error.message
+					: "Unable to continue with Google. Try again.",
+			);
+			setGoogleBusy(false);
+		}
+	}
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (busy || !online) return;
+		if (pending || !online) return;
 		const data = new FormData(event.currentTarget);
 		setBusy(true);
 		setError("");
@@ -180,7 +216,10 @@ function SignIn({
 			password: String(data.get("password")),
 		};
 		try {
-			const redirectTo = import.meta.env.VITE_SITE_URL || location.origin;
+			const redirectTo = authRedirectUrl(
+				import.meta.env.VITE_SITE_URL,
+				location.origin,
+			);
 			if (reset) {
 				const { error } = await supabase!.auth.resetPasswordForEmail(
 					credentials.email,
@@ -240,8 +279,29 @@ function SignIn({
 			{!online && <p role="status">You’re offline. Reconnect to continue.</p>}
 			{error && <p role="alert">{error}</p>}
 			{message && <p role="status">{message}</p>}
-			<form className={styles.panel} onSubmit={submit} aria-busy={busy}>
-				<fieldset className={styles.fieldset} disabled={busy}>
+			{!reset && googleEnabled && (
+				<div className={styles.actions}>
+					<Button
+						fullWidth
+						variant="outline"
+						startIcon={<GoogleMark />}
+						disabled={!online || pending}
+						loading={googleBusy}
+						loadingText="Redirecting to Google…"
+						onClick={() => {
+							if (discard) setConfirmGoogle(true);
+							else void signInWithGoogle();
+						}}
+					>
+						Continue with Google
+					</Button>
+				</div>
+			)}
+			{!reset && googleEnabled && (
+				<p className={styles.muted}>or continue with email</p>
+			)}
+			<form className={styles.panel} onSubmit={submit} aria-busy={pending}>
+				<fieldset className={styles.fieldset} disabled={pending}>
 					<label className={styles.field}>
 						Email
 						<input
@@ -276,7 +336,7 @@ function SignIn({
 						ref={focusTarget("submit")}
 						fullWidth
 						type="submit"
-						disabled={!online}
+						disabled={!online || pending}
 						loading={busy}
 						loadingText={
 							reset
@@ -291,7 +351,7 @@ function SignIn({
 					{!signup && (
 						<Button
 							variant="ghost"
-							disabled={busy}
+							disabled={pending}
 							onClick={() => {
 								requestFocus(
 									discard ? (reset ? "password" : "submit") : "email",
@@ -307,7 +367,7 @@ function SignIn({
 					{discard ? (
 						<Button
 							variant="secondary"
-							disabled={busy}
+							disabled={pending}
 							onClick={() => setConfirmDiscard(true)}
 						>
 							Discard drafts and sign out
@@ -316,7 +376,7 @@ function SignIn({
 						!reset && (
 							<Button
 								variant="secondary"
-								disabled={busy}
+								disabled={pending}
 								onClick={() => {
 									requestFocus("email");
 									setSignup(!signup);
@@ -343,6 +403,23 @@ function SignIn({
 						void discard().catch(() =>
 							setError("Could not sign out. Reconnect and try again."),
 						);
+					}}
+				/>
+			)}
+			{confirmGoogle && discard && (
+				<ConfirmDialog
+					open
+					title="Continue with Google and discard drafts?"
+					description="Signing in with Google reloads this page, so unsaved drafts in this tab will be cleared from this device. Your saved books stay in your account."
+					confirmLabel="Discard drafts and continue"
+					loading={googleBusy}
+					loadingText="Redirecting to Google…"
+					onCancel={() => {
+						if (!googleBusy) setConfirmGoogle(false);
+					}}
+					onConfirm={() => {
+						setConfirmGoogle(false);
+						void signInWithGoogle();
 					}}
 				/>
 			)}

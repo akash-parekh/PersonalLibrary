@@ -8,6 +8,7 @@ import { useOnlineStatus } from "@/components/shared/page-state/use-online-statu
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
 import { useAuth } from "@/features/auth/auth-context";
+import { authProviderLabel } from "@/features/auth/auth-helpers";
 import { PasswordForm } from "@/features/auth/password-form";
 import { Archive } from "@/features/library/collection-controls";
 import { PageHeader } from "@/features/library/components/library-ui";
@@ -122,6 +123,12 @@ export default function SettingsPage() {
 						"Preview only. Reloading clears your books and drafts."
 					)}
 				</p>
+				{auth && auth.providers.length > 0 && (
+					<p className={styles.muted}>
+						Sign-in methods:{" "}
+						{auth.providers.map(authProviderLabel).join(" and ")}
+					</p>
+				)}
 				{persistent && (
 					<>
 						<p className={styles.muted}>
@@ -140,7 +147,11 @@ export default function SettingsPage() {
 				)}
 				{auth && (
 					<details>
-						<summary>Change password</summary>
+						<summary>
+							{auth.providers.includes("email")
+								? "Change password"
+								: "Set password"}
+						</summary>
 						<PasswordForm />
 					</details>
 				)}

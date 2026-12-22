@@ -4,6 +4,7 @@ export const AuthContext = createContext<{
 	expire: () => void;
 	email: string;
 	userId: string;
+	providers: string[];
 	signOut: (notice?: string) => Promise<void>;
 } | null>(null);
 export function useAuth() {
