@@ -36,6 +36,7 @@ import {
 	ownershipChoices,
 	readingChoices,
 } from "@/features/library/status-options";
+import { seriesKey } from "@/features/wishlist/series-model";
 import type { Candidate } from "../../../supabase/functions/metadata-lookup/providers";
 import { androidScanner, scanBook } from "./android-scan";
 import { libraryMatch } from "./catalogue-match";
@@ -188,8 +189,7 @@ function SaveSeries({
 	if (!collection) return null;
 	const clean = title.trim().replace(/\s+/g, " ");
 	const saved = collection.wishes.some(
-		(w) =>
-			w.title.trim().replace(/\s+/g, " ").toLowerCase() === clean.toLowerCase(),
+		(w) => seriesKey(w.title) === seriesKey(clean),
 	);
 	return (
 		<details className={styles.genrePicker}>
@@ -227,7 +227,8 @@ function SaveSeries({
 					/>
 				</label>
 				<p className={css.hint}>
-					Save the whole series as one wish. Individual books stay unchanged.
+					Save the whole series as one wish. Matching books and reading progress
+					update automatically.
 				</p>
 				{saved ? (
 					<p role="status">

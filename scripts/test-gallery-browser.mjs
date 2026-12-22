@@ -196,12 +196,38 @@ try {
 				});
 			}
 			if (path.endsWith("/series_wishes")) {
+				const objectResponse = (req.headers().accept ?? "").includes(
+					"vnd.pgrst.object",
+				);
+				const matches = () => {
+					const id = (u.searchParams.get("id") ?? "").replace(/^eq\./, "");
+					const priority = (u.searchParams.get("priority") ?? "").replace(
+						/^eq\./,
+						"",
+					);
+					return wishes.findIndex(
+						(wish) =>
+							wish.id === id &&
+							(!u.searchParams.has("priority") || wish.priority === priority),
+					);
+				};
 				if (req.method() === "POST")
 					wishes.push({
 						...req.postDataJSON(),
 						id: crypto.randomUUID(),
 						version: 1,
 					});
+				if (req.method() === "PATCH") {
+					const index = matches();
+					if (index >= 0) wishes[index].priority = req.postDataJSON().priority;
+					const result = index >= 0 ? wishes[index] : null;
+					return json(objectResponse ? result : result ? [result] : []);
+				}
+				if (req.method() === "DELETE") {
+					const index = matches();
+					const result = index >= 0 ? wishes.splice(index, 1)[0] : null;
+					return json(objectResponse ? result : result ? [result] : []);
+				}
 				return json(wishes);
 			}
 			if (path.endsWith("/books")) {
@@ -445,6 +471,7 @@ try {
 				await page.getByRole("heading", { name: "Top rated" }).waitFor();
 				await button("Find editions").click();
 				await page.getByRole("heading", { name: "Saltwind" }).waitFor();
+				await page.getByLabel("Choose edition of Saltwind").selectOption("1");
 				await page
 					.getByRole("button", { name: "Set status for Saltwind" })
 					.waitFor();
@@ -466,7 +493,107 @@ try {
 				await button("Series (1)").click();
 				await page.getByLabel("Priority for Farseer Trilogy").waitFor();
 				await page.locator("article img").first().waitFor();
+				await page.getByText("0 of 1 book read").waitFor();
+				await page.getByText("1 owned · 1 reading").waitFor();
 				assert.equal(await page.getByLabel("Series title").count(), 0);
+				await page
+					.getByRole("link", { name: "View series Farseer Trilogy" })
+					.click();
+				await page
+					.getByRole("heading", { level: 1, name: "Farseer Trilogy" })
+					.waitFor();
+				await page
+					.getByRole("heading", { name: "Books in this series" })
+					.waitFor();
+				await page
+					.getByRole("link", { name: /Amber Sky/ })
+					.first()
+					.waitFor();
+				assert.match(
+					await page
+						.getByRole("link", { name: "Add a book", exact: true })
+						.first()
+						.getAttribute("href"),
+					/series=Farseer%20Trilogy/,
+				);
+				await button("Log status for Amber Sky").click();
+				await page.getByRole("dialog").waitFor();
+				await page.getByRole("radio", { name: /^Read / }).check();
+				await button("Save status").click();
+				await page.getByText("All books read").waitFor();
+				assert.equal(
+					await page
+						.getByLabel("Books read in Farseer Trilogy")
+						.getAttribute("value"),
+					"1",
+				);
+				await page
+					.getByLabel("Priority for Farseer Trilogy")
+					.selectOption("High");
+				await page.getByText("Priority updated.").waitFor();
+				for (const width of [1440, 412, 320]) {
+					await page.setViewportSize({ width, height: 920 });
+					for (const scale of [100, 200]) {
+						await page.evaluate(
+							(s) => (document.documentElement.style.fontSize = s + "%"),
+							scale,
+						);
+						await page.evaluate(() => document.fonts.ready);
+						assert.ok(
+							await page.evaluate(
+								() => document.documentElement.scrollWidth <= innerWidth + 1,
+							),
+							JSON.stringify({
+								theme,
+								page: "series",
+								width,
+								scale,
+							}),
+						);
+					}
+				}
+				await page.evaluate(
+					() => (document.documentElement.style.fontSize = "100%"),
+				);
+				await page
+					.getByRole("link", { name: "Add a book", exact: true })
+					.first()
+					.click();
+				assert.equal(
+					await page.getByLabel("Series").inputValue(),
+					"Farseer Trilogy",
+				);
+				await page.getByLabel("Title (required)").fill("Fool's Errand");
+				await button("Add to library").click();
+				await page
+					.getByRole("heading", { level: 1, name: "Fool's Errand" })
+					.waitFor();
+				await page.getByRole("link", { name: "Wishlist", exact: true }).click();
+				await page
+					.getByRole("heading", { level: 1, name: "Wishlist" })
+					.waitFor();
+				await button("Series (1)").click();
+				await page.getByText("1 of 2 books read").waitFor();
+				assert.equal(await page.getByText("All books read").count(), 0);
+				await page
+					.getByRole("link", { name: "View series Farseer Trilogy" })
+					.click();
+				await page
+					.getByRole("heading", { level: 1, name: "Farseer Trilogy" })
+					.waitFor();
+				await button("Log status for Fool's Errand").click();
+				await page.getByRole("dialog").waitFor();
+				await page.getByRole("radio", { name: /^Read / }).check();
+				await button("Save status").click();
+				await page.getByText("All books read").waitFor();
+				assert.equal(
+					await page
+						.getByLabel("Books read in Farseer Trilogy")
+						.getAttribute("value"),
+					"2",
+				);
+				await page.getByRole("link", { name: /Back to series wishes/ }).click();
+				await page.getByText("All books read").waitFor();
 				await button("Add series").click();
 				await page
 					.getByLabel("Series title")
@@ -476,13 +603,32 @@ try {
 					.locator('[data-placeholder="Percy Jackson and The Olympians"]')
 					.waitFor();
 				assert.equal(await page.locator("article").count(), 2);
+				assert.equal(
+					await page.getByLabel("Priority for Farseer Trilogy").inputValue(),
+					"High",
+				);
 				for (const width of [1440, 412, 320]) {
 					await page.setViewportSize({ width, height: 920 });
-					await page.evaluate(() => document.fonts.ready);
-					assert.ok(
+					for (const scale of [100, 200]) {
 						await page.evaluate(
-							() => document.documentElement.scrollWidth <= innerWidth + 1,
-						),
+							(s) => (document.documentElement.style.fontSize = s + "%"),
+							scale,
+						);
+						await page.evaluate(() => document.fonts.ready);
+						assert.ok(
+							await page.evaluate(
+								() => document.documentElement.scrollWidth <= innerWidth + 1,
+							),
+							JSON.stringify({
+								theme,
+								page: "wishlist-series",
+								width,
+								scale,
+							}),
+						);
+					}
+					await page.evaluate(
+						() => (document.documentElement.style.fontSize = "100%"),
 					);
 					assert.equal(
 						await page

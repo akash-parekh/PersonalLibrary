@@ -431,6 +431,9 @@ main.page {
 	flex: 1 1 8rem;
 	overflow-wrap: anywhere;
 }
+.header > .headerActions {
+	flex: 0 1 auto;
+}
 
 .cover {
 	position: relative;
@@ -1194,6 +1197,45 @@ main.account {
 	outline: 1px solid var(--color-border);
 	outline-offset: -7px;
 	padding: var(--space-4);
+}
+.seriesStatus {
+	display: grid;
+	gap: var(--space-1);
+	font-size: var(--text-xs);
+	line-height: var(--leading-snug);
+	color: var(--color-text-secondary);
+	min-width: 0;
+}
+.seriesStatus strong {
+	color: var(--color-text);
+	font-weight: var(--font-semibold);
+}
+.seriesStatus[data-status="complete"] strong {
+	color: var(--color-success-text);
+}
+.seriesStatus progress {
+	display: block;
+	width: 100%;
+	height: 0.45rem;
+	accent-color: var(--color-accent);
+}
+.seriesAction {
+	padding-inline: var(--space-2);
+}
+.seriesStatusBadge[data-status="complete"] {
+	background: var(--color-success-surface);
+	border-color: var(--color-success-border);
+	color: var(--color-success-text);
+}
+.seriesStatusBadge[data-status="in-progress"] {
+	background: var(--color-accent-subtle);
+	border-color: var(--color-accent);
+	color: var(--color-accent);
+}
+.seriesStatusBadge[data-status="empty"] {
+	background: var(--color-canvas);
+	border-color: var(--color-border);
+	color: var(--color-text-secondary);
 }
 
 .mobileMark {

@@ -1,9 +1,16 @@
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 import { useOnlineStatus } from "@/components/shared/page-state/use-online-status";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
 import { FieldError } from "@/components/ui/field/FieldError";
 import { useSnackbar } from "@/components/ui/snackbar/snackbar-context";
+import {
+	seriesKey,
+	seriesProgress,
+	seriesStatusDetail,
+	seriesStatusLabel,
+} from "../wishlist/series-model";
 import { type Book, priorityOptions } from "./book-model";
 import { BookFace, BookGrid } from "./components/library-ui";
 import styles from "./components/library-ui.module.css";
@@ -135,24 +142,10 @@ export function Archive() {
 	);
 }
 
-function seriesKey(title: string) {
-	return title
-		.normalize("NFKC")
-		.toLowerCase()
-		.replace(/\s+/g, " ")
-		.trim()
-		.replace(/^the /, "")
-		.replace(/&/g, "and");
-}
 export function SeriesWishes() {
 	const { books } = useLibrary();
 	const [adding, setAdding] = useState(false);
 	const toggle = useRef<HTMLButtonElement>(null);
-	const covers = new Map<string, Book>();
-	for (const book of books) {
-		const key = seriesKey(book.series || book.metadata?.series || "");
-		if (key && book.cover && !covers.has(key)) covers.set(key, book);
-	}
 
 	const { collection, disabled, notice, run } = useChanges();
 	const [removeTarget, setRemoveTarget] = useState<{
@@ -191,6 +184,12 @@ export function SeriesWishes() {
 						void run(async () => {
 							const title = String(data.get("title")).trim();
 							if (!title) throw new Error("Enter a series title.");
+							if (
+								collection.wishes.some(
+									(wish) => seriesKey(wish.title) === seriesKey(title),
+								)
+							)
+								throw new Error("This series is already on your wishlist.");
 							await collection.addWish(title, String(data.get("priority")));
 							setAdding(false);
 							toggle.current?.focus();
@@ -204,6 +203,7 @@ export function SeriesWishes() {
 								className={styles.control}
 								name="title"
 								required
+								maxLength={200}
 								disabled={disabled}
 							/>
 						</label>
@@ -237,19 +237,54 @@ export function SeriesWishes() {
 								a.title.localeCompare(b.title),
 						)
 						.map((wish) => {
-							const book = covers.get(seriesKey(wish.title));
+							const progress = seriesProgress(books, wish.title);
+							const coverBook =
+								progress.books.find((book) => book.cover) ?? progress.books[0];
+							const author =
+								progress.books.find((book) => book.author)?.author ?? "";
 							return (
 								<article className={styles.cardShell} key={wish.id}>
-									<div className={styles.card + " " + styles.seriesCard}>
+									<Link
+										className={styles.card + " " + styles.seriesCard}
+										to={"/wishlist/series/" + wish.id}
+										aria-label={"Open " + wish.title + " series details"}
+									>
 										<BookFace
 											book={{
-												...book,
 												title: wish.title,
-												author: book?.author ?? "",
+												author,
+												cover: coverBook?.cover,
 											}}
 										/>
+									</Link>
+									<div
+										className={styles.seriesStatus}
+										data-status={progress.status}
+									>
+										<strong>{seriesStatusLabel(progress)}</strong>
+										<span>{seriesStatusDetail(progress)}</span>
+										{progress.total > 0 && (
+											<progress
+												aria-label={"Reading progress for " + wish.title}
+												max={progress.total}
+												value={progress.read}
+											/>
+										)}
 									</div>
 									<div className={styles.shelfActions}>
+										<Link
+											className={
+												styles.actionLink +
+												" " +
+												styles.secondaryLink +
+												" " +
+												styles.seriesAction
+											}
+											to={"/wishlist/series/" + wish.id}
+											aria-label={"View series " + wish.title}
+										>
+											View series
+										</Link>
 										<label className={styles.field}>
 											Priority
 											<select

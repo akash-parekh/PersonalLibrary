@@ -13,7 +13,7 @@ Verified on 2026-12-18 against local Supabase. The connected app uses migration
 ## Collection controls
 
 - **Book details → Archive book** hides the book from active views. **Library → Archive** restores it. Existing notes, ownership, covers, reading state and duplicate protection survive archiving.
-- **Wishlist → Series wishes** tracks whole series independently of book entries. Add a title, change High/Normal/Low priority or confirm removal.
+- **Wishlist → Series wishes** tracks whole series independently of book entries. Add a title, change High/Normal/Low priority or confirm removal. Each series card shows matching books and reading progress from active library records; open it to review the series, update priority, remove it, add a book with the series prefilled or find editions in Discover. Matching books update automatically when their Series field or reading status changes.
 - **Settings → Your data** exports the loaded collection, including archived books, series wishes and private notes. Keep these plaintext files private. Exports omit account IDs, internal versions and timestamps, cover files and links, metadata source snapshots and drafts. A full backup also needs [database and Storage snapshots](COVERS.md).
 
 ## File format
