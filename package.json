@@ -37,7 +37,7 @@
 		"test:snapshot": "node scripts/test-snapshot-upgrade.mjs",
 		"test:offline": "node scripts/test-offline.mjs",
 		"test:portability": "node --experimental-strip-types --test scripts/test-portability.mjs",
-		"test:domain": "node --experimental-strip-types --test src/features/library/book-model.test.mjs src/features/wishlist/series-model.test.mjs",
+		"test:domain": "node --experimental-strip-types --test src/features/library/book-model.test.mjs src/features/wishlist/series-model.test.mjs src/features/auth/auth-helpers.test.mjs",
 		"test:metadata": "node --experimental-strip-types --test scripts/test-metadata.mjs scripts/test-metadata-review.mjs",
 		"test:covers": "node --experimental-strip-types scripts/test-covers.mjs",
 		"test:backend": "node --experimental-strip-types scripts/test-backend.mjs"
