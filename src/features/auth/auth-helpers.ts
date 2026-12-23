@@ -45,3 +45,14 @@ export function authProviderLabel(provider: string) {
 	if (provider === "google") return "Google";
 	return provider;
 }
+
+export function googleSignInErrorMessage(code: string) {
+	if (code === "SIGN_IN_CANCELED") return "Google sign-in was cancelled.";
+	if (code === "NO_CREDENTIAL_AVAILABLE")
+		return "No Google account is available on this device. Add one in Android settings and try again.";
+	if (code === "PROVIDER_CONFIGURATION_ERROR")
+		return "Google Play services is unavailable or needs an update.";
+	if (code === "NOT_INITIALIZED")
+		return "Google sign-in isn’t available. Restart the app and try again.";
+	return "";
+}

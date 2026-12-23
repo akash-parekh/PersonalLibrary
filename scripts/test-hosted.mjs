@@ -18,6 +18,15 @@ test("explicit project and web base", () => {
 		"/",
 	);
 });
+test("accept a public Google web client ID for native sign-in", () => {
+	const googleClientId = "1234567890-abcDEF_123.apps.googleusercontent.com";
+	const config = hostedConfig({ ...env, GOOGLE_WEB_CLIENT_ID: googleClientId });
+	assert.equal(config.googleClientId, googleClientId);
+	assert.equal(hostedConfig(env).googleClientId, "");
+	assert.throws(() =>
+		hostedConfig({ ...env, GOOGLE_WEB_CLIENT_ID: "google-client-secret" }),
+	);
+});
 test("reject unsafe redirects, unexpected secrets and wrong key types", () => {
 	for (const site of [
 		"https://localhost/",

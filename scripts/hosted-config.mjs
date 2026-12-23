@@ -2,19 +2,35 @@ import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 
 export function hostedConfig(env) {
-	const { PROJECT_REF: ref, PUBLISHABLE_KEY: key, SITE_URL: site } = env;
+	const {
+		PROJECT_REF: ref,
+		PUBLISHABLE_KEY: key,
+		SITE_URL: site,
+		GOOGLE_WEB_CLIENT_ID: googleClientId,
+	} = env;
 	if (
 		Object.keys(env).some(
-			(name) => !["PROJECT_REF", "PUBLISHABLE_KEY", "SITE_URL"].includes(name),
+			(name) =>
+				![
+					"PROJECT_REF",
+					"PUBLISHABLE_KEY",
+					"SITE_URL",
+					"GOOGLE_WEB_CLIENT_ID",
+				].includes(name),
 		)
 	)
 		throw new Error(
-			"Only PROJECT_REF, PUBLISHABLE_KEY and SITE_URL belong in the hosted client configuration.",
+			"Only PROJECT_REF, PUBLISHABLE_KEY, SITE_URL and GOOGLE_WEB_CLIENT_ID belong in the hosted client configuration.",
 		);
 	if (!/^[a-z0-9]{20}$/.test(ref ?? ""))
 		throw new Error("Expected a Supabase project reference.");
 	if (!/^sb_publishable_[a-zA-Z0-9_-]{20,}$/.test(key ?? ""))
 		throw new Error("Expected a Supabase publishable key.");
+	if (
+		googleClientId !== undefined &&
+		!/^[0-9a-zA-Z_-]+\.apps\.googleusercontent\.com$/.test(googleClientId)
+	)
+		throw new Error("Expected a Google web client ID.");
 	const url = URL.parse(site);
 	if (
 		!url ||
@@ -33,6 +49,7 @@ export function hostedConfig(env) {
 		site,
 		base: url.pathname,
 		api: "https://" + ref + ".supabase.co",
+		googleClientId: googleClientId ?? "",
 	};
 }
 

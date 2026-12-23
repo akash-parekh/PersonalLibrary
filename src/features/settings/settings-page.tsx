@@ -145,11 +145,13 @@ export default function SettingsPage() {
 						</details>
 					</>
 				)}
-				{auth && !auth.providers.includes("email") && (
-					<p className={styles.muted}>
-						You sign in with Google. There is no separate Folio password.
-					</p>
-				)}
+				{auth &&
+					!auth.providers.includes("email") &&
+					auth.providers.includes("google") && (
+						<p className={styles.muted}>
+							You sign in with Google. There is no separate Folio password.
+						</p>
+					)}
 				{auth?.providers.includes("email") && (
 					<details>
 						<summary>Change password</summary>

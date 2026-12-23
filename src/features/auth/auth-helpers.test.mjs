@@ -5,6 +5,7 @@ import {
 	authProviders,
 	authRedirectError,
 	authRedirectUrl,
+	googleSignInErrorMessage,
 } from "./auth-helpers.ts";
 
 test("auth redirect URL prefers the configured site URL", () => {
@@ -70,4 +71,24 @@ test("auth providers prefer identities and fall back to metadata", () => {
 	assert.equal(authProviderLabel("email"), "Email and password");
 	assert.equal(authProviderLabel("google"), "Google");
 	assert.equal(authProviderLabel("github"), "github");
+});
+
+test("native Google errors map to friendly messages", () => {
+	assert.equal(
+		googleSignInErrorMessage("SIGN_IN_CANCELED"),
+		"Google sign-in was cancelled.",
+	);
+	assert.match(
+		googleSignInErrorMessage("NO_CREDENTIAL_AVAILABLE"),
+		/No Google account is available/,
+	);
+	assert.match(
+		googleSignInErrorMessage("PROVIDER_CONFIGURATION_ERROR"),
+		/Google Play services/,
+	);
+	assert.match(
+		googleSignInErrorMessage("NOT_INITIALIZED"),
+		/not available|isn’t available/,
+	);
+	assert.equal(googleSignInErrorMessage("unexpected_error"), "");
 });

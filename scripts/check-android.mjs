@@ -6,6 +6,8 @@ import { join } from "node:path";
 
 const outputs = "android/app/build/outputs";
 const scanner = "com.capacitorjs.barcodescanner.CapacitorBarcodeScannerPlugin";
+const googleSignIn =
+	"io.capawesome.capacitorjs.plugins.googlesignin.GoogleSignInPlugin";
 assert.ok(
 	readdirSync("dist/assets").some(
 		(file) =>
@@ -32,20 +34,25 @@ for (const name of [
 	const config = JSON.parse(read(assets + "capacitor.config.json"));
 	assert.equal(config.appId, "app.folio.personallibrary");
 	assert.ok(!config.server?.url);
-	assert.ok(
-		JSON.parse(read(assets + "capacitor.plugins.json")).some(
-			(plugin) => plugin.classpath === scanner,
-		),
-	);
+	const plugins = JSON.parse(read(assets + "capacitor.plugins.json"));
 	const dex = entries.filter((file) =>
 		/^(?:base\/dex\/)?classes\d*\.dex$/.test(file),
 	);
-	assert.ok(
-		dex.some((file) =>
-			read(file).includes("L" + scanner.replaceAll(".", "/") + ";"),
-		),
-		name + " missing scanner bytecode",
-	);
+	for (const [plugin, label] of [
+		[scanner, "scanner"],
+		[googleSignIn, "Google sign-in"],
+	]) {
+		assert.ok(
+			plugins.some((entry) => entry.classpath === plugin),
+			name + " missing " + label + " registration",
+		);
+		assert.ok(
+			dex.some((file) =>
+				read(file).includes("L" + plugin.replaceAll(".", "/") + ";"),
+			),
+			name + " missing " + label + " bytecode",
+		);
+	}
 	assert.ok(
 		!entries.some((file) => /(^|\/)\.env(?:\.|$)|storybook-static/.test(file)),
 	);
@@ -67,5 +74,7 @@ for (const name of [
 			name + " stale web asset " + src,
 		);
 	}
-	console.log(name + " passed native scanner and packaged asset checks.");
+	console.log(
+		name + " passed native scanner, Google sign-in and packaged asset checks.",
+	);
 }

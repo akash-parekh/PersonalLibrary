@@ -17,23 +17,36 @@ const [mode = "plan", target] = process.argv.slice(2);
 if (!["plan", "apply"].includes(mode) || (mode === "apply" && target !== ref))
 	throw new Error("To apply, supply the configured project reference.");
 const values = parseEnv(readFileSync(".env.google.local", "utf8"));
-const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: secret } = values;
+const {
+	GOOGLE_CLIENT_ID: clientId,
+	GOOGLE_CLIENT_SECRET: secret,
+	GOOGLE_ANDROID_CLIENT_ID: androidClientId,
+} = values;
+const androidId = androidClientId?.trim() || "";
+const googleClientPattern = /^[0-9a-zA-Z_-]+\.apps\.googleusercontent\.com$/;
 if (
-	Object.keys(values).length !== 2 ||
-	!clientId ||
-	!/^[0-9a-zA-Z_-]+\.apps\.googleusercontent\.com$/.test(clientId) ||
+	Object.keys(values).some(
+		(name) =>
+			![
+				"GOOGLE_CLIENT_ID",
+				"GOOGLE_CLIENT_SECRET",
+				"GOOGLE_ANDROID_CLIENT_ID",
+			].includes(name),
+	) ||
+	!googleClientPattern.test(clientId ?? "") ||
 	!secret ||
-	/\s/.test(secret)
+	/\s/.test(secret) ||
+	(androidId && !googleClientPattern.test(androidId))
 )
 	throw new Error(
-		"Fill in GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env.google.local.",
+		"Fill in GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and optionally GOOGLE_ANDROID_CLIENT_ID in .env.google.local.",
 	);
 const dir = mkdtempSync(join(tmpdir(), "folio-google-"));
 try {
 	mkdirSync(join(dir, "supabase"));
 	const google = {
 		enabled: true,
-		client_id: clientId,
+		client_id: [clientId, androidId].filter(Boolean).join(","),
 		secret: "env(GOOGLE_CLIENT_SECRET)",
 		skip_nonce_check: false,
 	};

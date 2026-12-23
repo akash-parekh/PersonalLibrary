@@ -23,6 +23,7 @@ import {
 	authRedirectUrl,
 } from "./auth-helpers";
 import { GoogleMark } from "./google-mark";
+import { nativeGoogleEnabled, signInWithGoogleNative } from "./google-native";
 import { PasswordForm } from "./password-form";
 
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -177,13 +178,23 @@ function SignIn({
 	const [confirmDiscard, setConfirmDiscard] = useState(false);
 	const [confirmGoogle, setConfirmGoogle] = useState(false);
 	const pending = busy || googleBusy;
-	const googleEnabled = !Capacitor.isNativePlatform();
+	const nativeGoogle = Capacitor.isNativePlatform();
+	const googleEnabled = nativeGoogle ? nativeGoogleEnabled : true;
+	const googleLoadingText = nativeGoogle
+		? "Opening Google…"
+		: "Redirecting to Google…";
 	async function signInWithGoogle() {
 		if (pending || !online) return;
 		setGoogleBusy(true);
 		setError("");
 		setMessage("");
 		try {
+			if (nativeGoogle) {
+				await signInWithGoogleNative();
+				setGoogleBusy(false);
+				onSignedIn();
+				return;
+			}
 			const { error } = await supabase!.auth.signInWithOAuth({
 				provider: "google",
 				options: {
@@ -287,7 +298,7 @@ function SignIn({
 						startIcon={<GoogleMark />}
 						disabled={!online || pending}
 						loading={googleBusy}
-						loadingText="Redirecting to Google…"
+						loadingText={googleLoadingText}
 						onClick={() => {
 							if (discard) setConfirmGoogle(true);
 							else void signInWithGoogle();
@@ -410,10 +421,14 @@ function SignIn({
 				<ConfirmDialog
 					open
 					title="Continue with Google and discard drafts?"
-					description="Signing in with Google reloads this page, so unsaved drafts in this tab will be cleared from this device. Your saved books stay in your account."
+					description={
+						nativeGoogle
+							? "Signing in with Google can switch accounts and clear unsaved drafts in this tab from this device. Your saved books stay in your account."
+							: "Signing in with Google reloads this page, so unsaved drafts in this tab will be cleared from this device. Your saved books stay in your account."
+					}
 					confirmLabel="Discard drafts and continue"
 					loading={googleBusy}
-					loadingText="Redirecting to Google…"
+					loadingText={googleLoadingText}
 					onCancel={() => {
 						if (!googleBusy) setConfirmGoogle(false);
 					}}

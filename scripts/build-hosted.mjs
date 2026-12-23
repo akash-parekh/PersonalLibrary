@@ -20,6 +20,9 @@ export async function buildHosted(
 				config.key,
 			),
 			"import.meta.env.VITE_SITE_URL": JSON.stringify(config.site),
+			"import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID": JSON.stringify(
+				config.googleClientId ?? "",
+			),
 		},
 		build: {
 			outDir,
