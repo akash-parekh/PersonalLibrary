@@ -1,8 +1,8 @@
 # Google login plan
 
-Status: web flow implemented on `feat/google-login` (2026-12-22). Native Android
-Google sign-in is the next release blocker; live Google consent requires hosted
-credentials and owner verification.
+Status: web and native Android flows implemented on `feat/google-login`
+(2026-12-22). Live Google consent and physical-device verification still require
+owner-created Google Cloud credentials.
 
 ## Goal
 
@@ -45,18 +45,22 @@ recovery process (out of scope here).
      messages.
    - Do not use the web redirect inside the Android WebView; Google rejects
      embedded WebViews.
-2. **Native Android Google sign-in (required next)**
-   - Add `@capawesome/capacitor-google-sign-in`, which supports Capacitor 9 and
-     uses Android Credential Manager.
-   - Initialize it with the **web** Google client ID, call `signIn()` on Android
-     and exchange the returned ID token with
-     `supabase.auth.signInWithIdToken({ provider: "google", token })`.
-   - Create an Android OAuth client for `app.folio.personallibrary` with the
-     debug and Play app-signing SHA-1 fingerprints. Register the web and Android
-     client IDs in the Supabase Google provider.
-   - Handle cancellation, no-credential and Play Services errors without falling
-     back to an embedded browser.
-   - Keep the existing web OAuth flow for browsers.
+2. **Native Android Google sign-in (implemented)**
+   - Added `@capawesome/capacitor-google-sign-in`, which supports Capacitor 9
+     and uses Android Credential Manager.
+   - Initializes it with the **web** Google client ID, calls `signIn()` on
+     Android and exchanges the returned ID token with
+     `supabase.auth.signInWithIdToken({ provider: "google", token, nonce })`.
+   - Uses a per-attempt nonce: the SHA-256 hash goes to Google and the raw value
+     to Supabase for verification.
+   - Maps cancellation, no-credential and Play Services errors to friendly
+     messages without falling back to an embedded browser.
+   - Keeps the existing web OAuth flow for browsers; the native button appears
+     only when `VITE_GOOGLE_WEB_CLIENT_ID` is configured.
+   - Owner must still create an Android OAuth client for
+     `app.folio.personallibrary` with the debug and Play app-signing SHA-1
+     fingerprints, and register the web and Android client IDs in the Supabase
+     Google provider.
 3. **Provider-aware account settings (implemented)**
    - Expose linked sign-in providers through the auth context.
    - Show the linked sign-in methods in Settings without exposing tokens.
@@ -107,10 +111,10 @@ recovery and offline access must keep working throughout.
 | Provider-aware settings without a password prompt            | 0.25 day      | Done                                                                                                            |
 | Local/hosted provider configuration and guarded apply script | 0.5 day       | Owner must create Google Cloud OAuth credentials                                                                |
 | Automated web tests and verification updates                 | 0.5 day       | Mocked OAuth redirect in browser; live Google consent remains manual                                            |
-| Native Android Credential Manager integration                | 1 day         | Plugin, ID-token exchange, platform branch and error states                                                     |
-| Android OAuth client, SHA-1 fingerprints and device testing  | 1 day         | Debug and Play app-signing fingerprints; physical-device test                                                   |
+| Native Android Credential Manager integration                | 1 day         | Done: plugin, ID-token exchange, nonce, platform branch and error states                                        |
+| Android OAuth client, SHA-1 fingerprints and device testing  | 1 day         | Owner setup and device test remain; debug and Play app-signing fingerprints                                     |
 | Documentation and release checklist                          | 0.25 day      | Includes Google Cloud console steps, Android setup and rollback                                                 |
-| **Total to Android-ready**                                   | **~3–4 days** | Plus owner-side Google Cloud setup, brand verification and manual consent testing                               |
+| **Total to Android-ready**                                   | **~3–4 days** | Implementation done; owner-side Google Cloud setup, brand verification and manual consent testing remain        |
 | Password retirement migration (later)                        | 1–2 days      | Disable new password sign-ups, prompt existing users, then remove password sign-in after a supported transition |
 
 ## Improvements identified
@@ -118,12 +122,12 @@ recovery and offline access must keep working throughout.
 - No password prompt for Google-only accounts; password stays a legacy option
   for existing users only.
 - Native Android account picker instead of an embedded WebView.
+- Per-attempt nonce on the native ID-token exchange.
 - Show linked sign-in methods in Settings so users understand which methods work.
 - Add friendly cancellation/error copy instead of reusing the expired email-link
   message.
 - Keep the Google button disabled offline and prevent duplicate clicks while the
   redirect is starting.
-- Later: add nonce verification to the native ID-token flow.
 - Later: show account-linking status and allow unlinking a provider after
   confirming another method exists.
 - Later: use a popup/new-tab OAuth flow when a session is locked with unsaved
@@ -149,29 +153,34 @@ recovery and offline access must keep working throughout.
 
 ## Verification
 
-Passed locally on 2026-12-22:
+Passed locally on 2026-12-22 and 2026-12-23:
 
-- `pnpm test:domain` — 14 tests, including auth redirect/error/provider helpers.
-- `pnpm test:hosted` — 4 tests, including Google-provider release gate.
+- `pnpm test:domain` — 15 tests, including auth redirect/error/provider and
+  native error-message helpers.
+- `pnpm test:hosted` — 5 tests, including the Google-provider release gate and
+  public Google web client ID validation.
 - `pnpm test:hosted:browser` — mocked Google authorize URL, redirect target,
   cancellation message and offline disabled state.
 - `pnpm test:account` — existing account, password change, import/export and
   recovery flows unchanged.
 - `supabase config validate` — local config valid.
+- `pnpm android:build` with Node 24 and JDK 21 — native unit test, debug APK and
+  unsigned release AAB passed; `check-android.mjs` confirmed scanner and Google
+  Sign-In plugin registration and bytecode in both packages.
 - `pnpm quality-check` before each commit.
 
-Required before an Android release:
+Required before an Android release (needs owner-created Google Cloud credentials):
 
-1. Build the Android APK/AAB with the Google plugin and run `pnpm android:verify`.
-2. On a physical Android device, sign in with Google using the native account
+1. On a physical Android device, sign in with Google using the native account
    picker and confirm the library loads.
-3. Existing email/password Gmail user chooses **Continue with Google**, confirms
+2. Existing email/password Gmail user chooses **Continue with Google**, confirms
    the same email and sees the same books, notes and covers under the same
    account.
-4. New Google user signs in, sees the empty library, and is **not** asked to set
+3. New Google user signs in, sees the empty library, and is **not** asked to set
    a password.
-5. Cancelling Google consent returns to Folio with the cancellation message.
-6. Sign out and sign in again on Android; the session and offline copy behave as
+4. Cancelling Google consent returns to Folio with the cancellation message;
+   cover no-credential and Play Services error cases.
+5. Sign out and sign in again on Android; the session and offline copy behave as
    they do for email users.
-7. Rollback: disable the Google provider in Supabase or revert to the previous
+6. Rollback: disable the Google provider in Supabase or revert to the previous
    build; existing linked identities and password logins remain intact.

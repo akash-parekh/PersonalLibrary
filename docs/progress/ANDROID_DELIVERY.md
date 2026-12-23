@@ -23,7 +23,8 @@ The hosted 1.0 debug APK is installed on a CPH2793 running Android 16 (API 36). 
 ## Local build
 
 Folio uses the provisional package ID `app.folio.personallibrary`, version 1.0
-(code 1), Capacitor 9.2.0, and the official barcode scanner 4.0.1 with ZXing.
+(code 1), Capacitor 9.2.0, the official barcode scanner 4.0.1 with ZXing, and
+`@capawesome/capacitor-google-sign-in` 9.1.0 for native Android Google Sign-In.
 The app targets API 37 and requires API 26 or later. It bundles the Vite build
 and uses local assets for startup. The web service worker runs only in browsers.
 Android backups are disabled. The camera is optional and cleartext connections
@@ -31,18 +32,30 @@ are restricted to loopback for local testing.
 
 Build with Node 24, pnpm 11.24.0, JDK 21, Android SDK platform 37.0, build
 tools 37.0.0, platform tools and unzip. Set ANDROID_HOME and JAVA_HOME.
-See the [Capacitor 9 upgrade guide](https://capacitorjs.com/docs/updating/9-0)
+See the [Capacitor 9 upgrade guide](https://capacitorjs.com/docs/updating/9-0),
+[Google Sign-In reference](https://capawesome.io/docs/sdks/capacitor/google-sign-in/)
 and [barcode scanner reference](https://capacitorjs.com/docs/apis/barcode-scanner).
 
+Native Google Sign-In uses Android Credential Manager. Configure a Google web
+OAuth client and an Android OAuth client for package
+`app.folio.personallibrary` with the debug and Play app-signing SHA-1
+fingerprints. Put the public web client ID in `VITE_GOOGLE_WEB_CLIENT_ID` for a
+local build, or `GOOGLE_WEB_CLIENT_ID` in `.env.hosted.local` for a hosted build.
+Add the web and Android client IDs to the Supabase Google provider. Never place
+the Google client secret in the app build. Without the web client ID the native
+Google button is hidden; Google rejects OAuth inside embedded WebViews.
+
 1. Install dependencies with `pnpm install --frozen-lockfile`.
-2. Configure the public Supabase URL and publishable key for the intended environment.
+2. Configure the public Supabase URL, publishable key and Google web client ID
+   for the intended environment.
    Provider tokens remain in the Edge Function environment.
 3. Run `pnpm android:build` from the repository root. This builds the UI, syncs
    Capacitor, runs the native unit test, assembles the debug APK, bundles the
    unsigned release and checks both artifacts. Avoid concurrent Gradle builds
    against the same checkout.
-4. Run `pnpm android:verify` to recheck scanner registration, scanner bytecode,
-   package identity, web asset contents and absence of release signatures.
+4. Run `pnpm android:verify` to recheck scanner and Google Sign-In registration
+   and bytecode, package identity, web asset contents and absence of release
+   signatures.
    Output files are `android/app/build/outputs/apk/debug/app-debug.apk` and
    `android/app/build/outputs/bundle/release/app-release.aab`.
    The local handoff copies and SHA-256 checksums are in `artifacts/android/`.
@@ -79,6 +92,9 @@ permission warning to type instead. Changes and lookup pause offline.
 - The first debug build lacked scanner bytecode after overlapping Gradle runs.
   An isolated rebuild fixed it. Both final files passed the bytecode and asset
   checks. The debug APK passed apksigner verification and the release AAB is unsigned.
+- On 2026-12-23 the debug APK and unsigned release AAB passed the updated
+  scanner and Google Sign-In registration and bytecode checks. Native Google
+  consent still requires Google Cloud credentials and physical-device testing.
 - A temporary API 36 ARM64 emulator used a generated ISBN 9780547928227 as its
   rear camera feed. Verified APK installation, sign-in, camera permission,
   cancellation, permission denial and manual ISBN fallback, decoding, live lookup of The Hobbit, edition review, saving and

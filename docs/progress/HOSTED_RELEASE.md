@@ -41,15 +41,16 @@ Check `node scripts/verify-email.mjs --require-smtp`, request a recovery email f
 
 Use Node 24, the project pnpm version and Supabase CLI 3.6.0. Run `supabase login` locally. Confirm the project name, reference, organization and region in the dashboard. Use a dedicated HTTPS origin where possible. Apps on the same origin can access the same browser storage even when served under different paths.
 
-Create an ignored `.env.hosted.local` at the repository root with exactly these three fields. Replace the example values. The site must end with a slash and include the deployment path.
+Create an ignored `.env.hosted.local` at the repository root with these three required fields and, for the Android build, the public Google web client ID. Replace the example values. The site must end with a slash and include the deployment path.
 
 ```dotenv
 PROJECT_REF=<20-character-project-reference>
 PUBLISHABLE_KEY=<sb_publishable_key_from_that_project>
 SITE_URL=https://akash-parekh.github.io/PersonalLibrary/
+GOOGLE_WEB_CLIENT_ID=<public web client id>
 ```
 
-The hosted build derives the API URL from the reference. It ignores the development environment files. Only the site URL, public API endpoint and publishable key go into the client. Keep provider credentials in the ignored `supabase/functions/.env.local`. Keep database passwords, management tokens, SMTP credentials and privileged keys out of both client files and chat.
+The hosted build derives the API URL from the reference. It ignores the development environment files. Only the site URL, public API endpoint, publishable key and public Google web client ID go into the client. Keep provider credentials in the ignored `supabase/functions/.env.local`. Keep database passwords, management tokens, SMTP credentials and privileged keys out of both client files and chat.
 
 ## Configure Auth
 
@@ -116,10 +117,10 @@ Keep those local edits out of commits.
 1. Check the database backup and [private cover restore procedure](COVERS.md) before modifying an existing project. Run `pnpm deploy:backend plan`. Inspect the remote reference, migration history and proposed SQL. A fresh project should have eight pending migrations. Stop on unexpected history or existing tables.
 2. Run `pnpm deploy:backend apply PROJECT_REF`, replacing the last argument with the actual reference. This applies migrations, sets the two provider secrets and deploys `metadata-lookup` and `delete-account`. Each command targets the same explicit remote. The sequence stops on failure and does not automatically roll back earlier commands. Check the last completed step before retrying.
 3. Run `pnpm test:hosted` and `pnpm deploy:pages`. This checks the backend, builds the site, validates the output and pushes just the compiled assets and route files to the public `gh-pages` branch. In GitHub Pages select the root of that branch and enforce HTTPS. Static routes use directory indexes. Dynamic book URLs load the app via GitHub’s [custom 404 page](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-custom-404-page-for-your-github-pages-site) on the first visit, so the initial HTTP status for these deep links is 404. Keep the previous branch revision available for rollback.
-4. Run `pnpm verify:hosted`. It checks email settings, anonymous permission denials, unauthenticated function rejection and direct web routes. It creates no accounts and sends no email.
+4. Run `pnpm verify:hosted`. It checks email and Google provider settings, anonymous permission denials, unauthenticated function rejection and direct web routes. It creates no accounts and sends no email.
 5. Run `node scripts/verify-isolation.mjs PROJECT_REF` for disposable hosted accounts. This uses an admin key in memory, exercises cross-account read and delete restrictions, uploads and removes a private test cover, verifies recovery without sending email and runs one authenticated ISBN search. Add `--extended` after the reference with Node 24 to include CSV and JSON restoration and up to three fallback queries. Check cleanup output. With two designated test accounts, verify confirmation, sign-in, reset, expired links, changed passwords and session expiry. Verify lookup with a signed-in user, then add a book, private notes, a private cover, a wish and a goal. Confirm the second user cannot read or change those records or download the cover using the first user's object path. Verify offline sign-out, account switching, reconnect, export and restore. Remove test data. Keep the existing local-only destructive tests pointed at loopback.
 6. Run [provider usage](../../supabase/ops/provider-usage.sql) as an administrator. The report flags 80% of rolling minute or day budgets. It measures reserved calls. Compare with provider dashboards and monitor function 401, 429 and 5xx rates. Half-hourly checks and Brevo alerts are active while the Mac job is running.
-7. After hosted acceptance, run `pnpm android:hosted` with the Android toolchain. This replaces local `dist/`, syncs Capacitor and verifies the debug APK and unsigned release bundle. Retain the provisional ID `app.folio.personallibrary` until confirmed. Verify on a physical device before signing. Existing task 8 artifacts remain local builds.
+7. After hosted acceptance, run `pnpm android:hosted` with the Android toolchain. This replaces local `dist/`, syncs Capacitor and verifies the debug APK and unsigned release bundle, including native Google Sign-In registration. Retain the provisional ID `app.folio.personallibrary` until confirmed. Verify Google sign-in on a physical device before signing. Existing task 8 artifacts remain local builds.
 
 If a release fails, restore the previous web and function versions, assess database compatibility and plan a corrective migration. Never reset a hosted database to recover a deployment.
 
