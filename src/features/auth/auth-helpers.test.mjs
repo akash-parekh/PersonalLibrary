@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-	authProviderLabel,
-	authProviders,
 	authRedirectError,
 	authRedirectUrl,
 	googleSignInErrorMessage,
@@ -26,7 +24,7 @@ test("auth redirect URL prefers the configured site URL", () => {
 	);
 });
 
-test("redirect errors distinguish cancelled Google sign-in from expired email links", () => {
+test("redirect errors distinguish cancelled Google sign-in from expired links", () => {
 	assert.equal(authRedirectError("", ""), "");
 	assert.match(
 		authRedirectError("?error=access_denied", ""),
@@ -37,7 +35,7 @@ test("redirect errors distinguish cancelled Google sign-in from expired email li
 			"",
 			"#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
 		),
-		/email link is invalid or expired/,
+		/invalid or expired/,
 	);
 	assert.match(
 		authRedirectError(
@@ -46,31 +44,6 @@ test("redirect errors distinguish cancelled Google sign-in from expired email li
 		),
 		/couldn’t be completed/,
 	);
-});
-
-test("auth providers prefer identities and fall back to metadata", () => {
-	assert.deepEqual(
-		authProviders({
-			identities: [
-				{ provider: "email" },
-				{ provider: "google" },
-				{ provider: "google" },
-			],
-			app_metadata: { providers: ["email"] },
-		}),
-		["email", "google"],
-	);
-	assert.deepEqual(
-		authProviders({
-			identities: [],
-			app_metadata: { providers: ["google"] },
-		}),
-		["google"],
-	);
-	assert.deepEqual(authProviders(null), []);
-	assert.equal(authProviderLabel("email"), "Email and password");
-	assert.equal(authProviderLabel("google"), "Google");
-	assert.equal(authProviderLabel("github"), "github");
 });
 
 test("native Google errors map to friendly messages", () => {

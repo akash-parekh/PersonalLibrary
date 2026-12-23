@@ -8,8 +8,6 @@ import { useOnlineStatus } from "@/components/shared/page-state/use-online-statu
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
 import { useAuth } from "@/features/auth/auth-context";
-import { authProviderLabel } from "@/features/auth/auth-helpers";
-import { PasswordForm } from "@/features/auth/password-form";
 import { Archive } from "@/features/library/collection-controls";
 import { PageHeader } from "@/features/library/components/library-ui";
 import styles from "@/features/library/components/library-ui.module.css";
@@ -123,12 +121,7 @@ export default function SettingsPage() {
 						"Preview only. Reloading clears your books and drafts."
 					)}
 				</p>
-				{auth && auth.providers.length > 0 && (
-					<p className={styles.muted}>
-						Sign-in methods:{" "}
-						{auth.providers.map(authProviderLabel).join(" and ")}
-					</p>
-				)}
+				{auth && <p className={styles.muted}>Sign-in method: Google</p>}
 				{persistent && (
 					<>
 						<p className={styles.muted}>
@@ -144,19 +137,6 @@ export default function SettingsPage() {
 							</p>
 						</details>
 					</>
-				)}
-				{auth &&
-					!auth.providers.includes("email") &&
-					auth.providers.includes("google") && (
-						<p className={styles.muted}>
-							You sign in with Google. There is no separate Folio password.
-						</p>
-					)}
-				{auth?.providers.includes("email") && (
-					<details>
-						<summary>Change password</summary>
-						<PasswordForm />
-					</details>
 				)}
 				{auth && (
 					<div className={styles.actions}>

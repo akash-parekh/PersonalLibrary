@@ -68,6 +68,22 @@ try {
 		exact: true,
 	});
 	await googleButton.waitFor();
+	assert.equal(
+		await page.locator('input[type="email"], input[type="password"]').count(),
+		0,
+	);
+	assert.equal(
+		await page
+			.getByRole("button", { name: "Create account", exact: true })
+			.count(),
+		0,
+	);
+	assert.equal(
+		await page
+			.getByRole("button", { name: "Forgot password?", exact: true })
+			.count(),
+		0,
+	);
 	await googleButton.click();
 	await page.waitForURL(config.api + "/auth/v1/authorize**");
 	const authorize = new URL(googleAuthorize);
@@ -80,34 +96,13 @@ try {
 		.getByText("Google sign-in was cancelled or access was denied.")
 		.waitFor();
 	await page.goto(url + "library/");
-	for (const [action, path] of [
-		["Create account", "signup"],
-		["Forgot password?", "recover"],
-	]) {
-		await click(action);
-		await page.locator('[name="email"]').fill("fixture@example.com");
-		if (path === "signup")
-			await page.locator('[name="password"]').fill("fixture-password");
-		const sent = page.waitForRequest((req) =>
-			req.url().startsWith(config.api + "/auth/v1/" + path),
-		);
-		await page.locator('button[type="submit"]').click();
-		const req = await sent;
-		assert.equal(
-			new URL(req.url()).searchParams.get("redirect_to"),
-			config.site,
-		);
-		assert.equal(req.headers().apikey, config.key);
-		await page.getByRole("status").waitFor();
-		if (path === "signup") await page.reload();
-	}
 	await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 	await page.context().setOffline(true);
 	await page.goto(url + "settings");
 	await page.getByText(/Reconnect to continue/).waitFor();
 	assert.ok(await googleButton.isDisabled());
 	console.log(
-		"Hosted Google, confirmation, reset and offline subpath checks passed.",
+		"Hosted Google-only sign-in, redirect and offline subpath checks passed.",
 	);
 } finally {
 	await browser?.close();
