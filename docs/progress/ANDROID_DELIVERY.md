@@ -42,8 +42,9 @@ OAuth client and an Android OAuth client for package
 fingerprints. Put the public web client ID in `VITE_GOOGLE_WEB_CLIENT_ID` for a
 local build, or `GOOGLE_WEB_CLIENT_ID` in `.env.hosted.local` for a hosted build.
 Add the web and Android client IDs to the Supabase Google provider. Never place
-the Google client secret in the app build. Without the web client ID the native
-Google button is hidden; Google rejects OAuth inside embedded WebViews.
+the Google client secret in the app build. Without the web client ID the Android
+app reports that Google sign-in is not configured. The app requests only basic
+Google profile and email information; there is no password sign-in UI.
 
 1. Install dependencies with `pnpm install --frozen-lockfile`.
 2. Configure the public Supabase URL, publishable key and Google web client ID
