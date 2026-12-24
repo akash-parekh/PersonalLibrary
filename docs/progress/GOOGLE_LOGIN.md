@@ -61,8 +61,8 @@ recovery process (out of scope here).
    - The native button is hidden only when `VITE_GOOGLE_WEB_CLIENT_ID` is
      missing; the app then explains that Google sign-in is not configured.
 3. **Account settings (implemented)**
-   - Shows **Sign-in method: Google**; Google requests only basic profile and
-     email.
+   - Shows **Sign-in method: Google** only when the session includes a linked
+     Google identity.
    - Removed linked-password and change-password controls.
    - Sign-out, offline copy, export/import and account deletion are unchanged.
 4. **Configuration and deployment**

@@ -121,7 +121,9 @@ export default function SettingsPage() {
 						"Preview only. Reloading clears your books and drafts."
 					)}
 				</p>
-				{auth && <p className={styles.muted}>Sign-in method: Google</p>}
+				{auth?.googleLinked && (
+					<p className={styles.muted}>Sign-in method: Google</p>
+				)}
 				{persistent && (
 					<>
 						<p className={styles.muted}>

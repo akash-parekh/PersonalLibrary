@@ -1,3 +1,9 @@
+export function hasGoogleIdentity(
+	identities?: readonly { provider: string }[],
+) {
+	return identities?.some(({ provider }) => provider === "google") ?? false;
+}
+
 export function authRedirectUrl(siteUrl: string | undefined, origin: string) {
 	return siteUrl || origin;
 }

@@ -4,7 +4,18 @@ import {
 	authRedirectError,
 	authRedirectUrl,
 	googleSignInErrorMessage,
+	hasGoogleIdentity,
 } from "./auth-helpers.ts";
+
+test("only linked Google identities enable the Settings label", () => {
+	const email = { provider: "email" };
+	const google = { provider: "google" };
+	assert.equal(hasGoogleIdentity(), false);
+	assert.equal(hasGoogleIdentity([]), false);
+	assert.equal(hasGoogleIdentity([email]), false);
+	assert.equal(hasGoogleIdentity([google]), true);
+	assert.equal(hasGoogleIdentity([email, google]), true);
+});
 
 test("auth redirect URL prefers the configured site URL", () => {
 	assert.equal(

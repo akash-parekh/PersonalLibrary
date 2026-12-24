@@ -7,7 +7,7 @@
 		"dev": "vite",
 		"build": "tsc -b && vite build",
 		"build:hosted": "tsc -b && node scripts/build-hosted.mjs",
-		"test:hosted": "node --test scripts/test-hosted.mjs",
+		"test:hosted": "node --test scripts/test-hosted.mjs scripts/test-configure-google.mjs",
 		"test:hosted:browser": "node scripts/test-hosted-browser.mjs",
 		"deploy:backend": "node scripts/deploy-backend.mjs",
 		"deploy:pages": "tsc -b && node scripts/publish-pages.mjs",

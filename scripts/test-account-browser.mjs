@@ -154,6 +154,11 @@ try {
 			"Sign-in must not offer " + name,
 		);
 	await signInWithMagicLink();
+	assert.equal(
+		await text("Sign-in method: Google").count(),
+		0,
+		"Email-only accounts must not show a linked Google identity",
+	);
 	const appearance = page.locator(
 		'section[aria-labelledby="appearance-heading"]',
 	);

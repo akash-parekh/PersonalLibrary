@@ -10,7 +10,11 @@ import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
 import styles from "@/features/library/components/library-ui.module.css";
 import { clearOwner, selectOwner } from "@/offline/snapshot";
 import { AuthContext } from "./auth-context";
-import { authRedirectError, authRedirectUrl } from "./auth-helpers";
+import {
+	authRedirectError,
+	authRedirectUrl,
+	hasGoogleIdentity,
+} from "./auth-helpers";
 import { GoogleMark } from "./google-mark";
 import { nativeGoogleEnabled, signInWithGoogleNative } from "./google-native";
 
@@ -100,6 +104,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 				locked: locked,
 				expire,
 				email: user.email ?? "",
+				googleLinked: hasGoogleIdentity(user.identities),
 				userId: user.id,
 				signOut,
 			}}
