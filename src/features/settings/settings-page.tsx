@@ -8,7 +8,6 @@ import { useOnlineStatus } from "@/components/shared/page-state/use-online-statu
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
 import { useAuth } from "@/features/auth/auth-context";
-import { PasswordForm } from "@/features/auth/password-form";
 import { Archive } from "@/features/library/collection-controls";
 import { PageHeader } from "@/features/library/components/library-ui";
 import styles from "@/features/library/components/library-ui.module.css";
@@ -122,6 +121,9 @@ export default function SettingsPage() {
 						"Preview only. Reloading clears your books and drafts."
 					)}
 				</p>
+				{auth?.googleLinked && (
+					<p className={styles.muted}>Sign-in method: Google</p>
+				)}
 				{persistent && (
 					<>
 						<p className={styles.muted}>
@@ -137,12 +139,6 @@ export default function SettingsPage() {
 							</p>
 						</details>
 					</>
-				)}
-				{auth && (
-					<details>
-						<summary>Change password</summary>
-						<PasswordForm />
-					</details>
 				)}
 				{auth && (
 					<div className={styles.actions}>

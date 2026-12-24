@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { buildHosted } from "./build-hosted.mjs";
 import { deploymentSteps } from "./deploy-backend.mjs";
 import { hostedConfig } from "./hosted-config.mjs";
 import { verifyBackend } from "./verify-hosted.mjs";
@@ -16,6 +20,23 @@ test("explicit project and web base", () => {
 	assert.equal(
 		hostedConfig({ ...env, SITE_URL: "https://folio.example/" }).base,
 		"/",
+	);
+});
+test("accept a public Google web client ID for native sign-in", () => {
+	const googleClientId = "1234567890-abcDEF_123.apps.googleusercontent.com";
+	const config = hostedConfig({ ...env, GOOGLE_WEB_CLIENT_ID: googleClientId });
+	assert.equal(config.googleClientId, googleClientId);
+	assert.equal(hostedConfig(env).googleClientId, "");
+	assert.throws(() =>
+		hostedConfig({ ...env, GOOGLE_WEB_CLIENT_ID: "google-client-secret" }),
+	);
+});
+test("hosted Android builds require a Google web client ID", async (t) => {
+	const outDir = await mkdtemp(join(tmpdir(), "folio-android-test-"));
+	t.after(() => rm(outDir, { recursive: true, force: true }));
+	await assert.rejects(
+		buildHosted(hostedConfig(env), true, outDir),
+		/require GOOGLE_WEB_CLIENT_ID/,
 	);
 });
 test("reject unsafe redirects, unexpected secrets and wrong key types", () => {
@@ -41,11 +62,12 @@ test("reject unsafe redirects, unexpected secrets and wrong key types", () => {
 test("release checks fail on autoconfirm, missing tables, exposed data or lookup", async (t) => {
 	let confirm = true,
 		table = 401,
-		edge = 401;
+		edge = 401,
+		google = true;
 	t.mock.method(globalThis, "fetch", async (url) => {
 		if (url.endsWith("/settings"))
 			return Response.json({
-				external: { email: true },
+				external: { email: true, google },
 				disable_signup: false,
 				mailer_autoconfirm: !confirm,
 			});
@@ -58,6 +80,9 @@ test("release checks fail on autoconfirm, missing tables, exposed data or lookup
 	confirm = false;
 	await assert.rejects(verifyBackend(config), /confirmation/);
 	confirm = true;
+	google = false;
+	await assert.rejects(verifyBackend(config), /Google/);
+	google = true;
 	for (table of [200, 404])
 		await assert.rejects(verifyBackend(config), /permission/);
 	table = 401;

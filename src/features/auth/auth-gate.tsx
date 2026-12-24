@@ -1,33 +1,30 @@
+import { Capacitor } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { BookOpen } from "lucide-react";
-import {
-	type FormEvent,
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useState,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/backend/supabase";
 import { LoadingState } from "@/components/shared/page-state/PageState";
 import { useOnlineStatus } from "@/components/shared/page-state/use-online-status";
-import { useActionFocus } from "@/components/shared/use-action-focus";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog/ConfirmDialog";
 import styles from "@/features/library/components/library-ui.module.css";
 import { clearOwner, selectOwner } from "@/offline/snapshot";
 import { AuthContext } from "./auth-context";
-import { PasswordForm } from "./password-form";
+import {
+	authRedirectError,
+	authRedirectUrl,
+	hasGoogleIdentity,
+} from "./auth-helpers";
+import { GoogleMark } from "./google-mark";
+import { nativeGoogleEnabled, signInWithGoogleNative } from "./google-native";
 
 export function AuthGate({ children }: { children: ReactNode }) {
 	const [user, setUser] = useState<User | null>(null);
 	const [ready, setReady] = useState(false);
 	const [locked, setLocked] = useState(false);
 	const expire = useCallback(() => setLocked(true), []);
-	const [recover, setRecover] = useState(false);
 	const [error, setError] = useState(() =>
-		/(?:#|&|[?])error=/.test(location.hash + location.search)
-			? "This email link is invalid or expired. Request a fresh link."
-			: "",
+		authRedirectError(location.search, location.hash),
 	);
 	useEffect(() => {
 		if (!supabase) return;
@@ -44,15 +41,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
 				}
 				if (next) {
 					setUser(next.user);
-
-					// SIGNED_IN can also fire when a tab regains focus.
-					if (event === "PASSWORD_RECOVERY") {
-						setRecover(true);
-						setLocked(false);
-					}
 				} else if (event === "SIGNED_OUT") {
 					setLocked(true);
-					setRecover(false);
 				}
 				setReady(true);
 			}
@@ -100,7 +90,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
 		);
 		setUser(null);
 		setLocked(false);
-		setRecover(false);
 		const warning = !cleared
 			? "Signed out. Couldn’t confirm that the offline copy was erased. Clear this site’s data before sharing the device."
 			: error
@@ -112,9 +101,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
 		<AuthContext
 			key={user.id}
 			value={{
-				locked: locked || recover,
+				locked: locked,
 				expire,
 				email: user.email ?? "",
+				googleLinked: hasGoogleIdentity(user.identities),
 				userId: user.id,
 				signOut,
 			}}
@@ -124,27 +114,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
 				<SignIn
 					initialError=""
 					onSignedIn={() => setLocked(false)}
-					resumeEmail={user.email}
 					discard={() => signOut()}
 				/>
-			) : recover ? (
-				<main className={styles.page + " " + styles.account}>
-					<div className={styles.brand}>
-						<BookOpen aria-hidden="true" />
-						Folio
-					</div>
-					<h1>Choose a new password</h1>
-					<p>Updating {user.email}</p>
-					<div className={styles.panel}>
-						<PasswordForm onDone={() => setRecover(false)} />
-					</div>
-					<Button
-						variant="secondary"
-						onClick={() => void signOut().catch(() => setLocked(true))}
-					>
-						Cancel and sign out
-					</Button>
-				</main>
 			) : null}
 		</AuthContext>
 	);
@@ -152,64 +123,52 @@ export function AuthGate({ children }: { children: ReactNode }) {
 function SignIn({
 	initialError,
 	onSignedIn,
-	resumeEmail,
 	discard,
 }: {
 	initialError: string;
 	onSignedIn: () => void;
-	resumeEmail?: string;
 	discard?: () => Promise<void>;
 }) {
-	const { requestFocus, focusTarget } = useActionFocus();
-	const [reset, setReset] = useState(false);
 	const online = useOnlineStatus();
-	const [signup, setSignup] = useState(false);
-	const [busy, setBusy] = useState(false);
+	const [googleBusy, setGoogleBusy] = useState(false);
 	const [error, setError] = useState(initialError);
-	const [message, setMessage] = useState("");
 	const [confirmDiscard, setConfirmDiscard] = useState(false);
-	async function submit(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		if (busy || !online) return;
-		const data = new FormData(event.currentTarget);
-		setBusy(true);
+	const [confirmGoogle, setConfirmGoogle] = useState(false);
+	const pending = googleBusy;
+	const nativeGoogle = Capacitor.isNativePlatform();
+	const googleEnabled = nativeGoogle ? nativeGoogleEnabled : true;
+	const googleLoadingText = nativeGoogle
+		? "Opening Google…"
+		: "Redirecting to Google…";
+	async function signInWithGoogle() {
+		if (pending || !online) return;
+		setGoogleBusy(true);
 		setError("");
-		setMessage("");
-		const credentials = {
-			email: String(data.get("email")).trim(),
-			password: String(data.get("password")),
-		};
 		try {
-			const redirectTo = import.meta.env.VITE_SITE_URL || location.origin;
-			if (reset) {
-				const { error } = await supabase!.auth.resetPasswordForEmail(
-					credentials.email,
-					{ redirectTo },
-				);
-				if (error) throw error;
-				setMessage(
-					"If an account exists, check your inbox and open the reset link in a new tab.",
-				);
+			if (nativeGoogle) {
+				await signInWithGoogleNative();
+				setGoogleBusy(false);
+				onSignedIn();
 				return;
 			}
-			const result = signup
-				? await supabase!.auth.signUp({
-						...credentials,
-						options: { emailRedirectTo: redirectTo },
-					})
-				: await supabase!.auth.signInWithPassword(credentials);
-			if (result.error) throw result.error;
-			if (result.data.session) onSignedIn();
-			if (signup && !result.data.session)
-				setMessage("Check your email to confirm your account, then sign in.");
+			const { error } = await supabase!.auth.signInWithOAuth({
+				provider: "google",
+				options: {
+					redirectTo: authRedirectUrl(
+						import.meta.env.VITE_SITE_URL,
+						location.origin,
+					),
+					queryParams: { prompt: "select_account" },
+				},
+			});
+			if (error) throw error;
 		} catch (error) {
 			setError(
 				error instanceof Error
 					? error.message
-					: "Unable to sign in. Try again.",
+					: "Unable to continue with Google. Try again.",
 			);
-		} finally {
-			setBusy(false);
+			setGoogleBusy(false);
 		}
 	}
 	return (
@@ -218,118 +177,44 @@ function SignIn({
 				<BookOpen aria-hidden="true" />
 				Folio
 			</div>
-			<h1>
-				{reset
-					? "Reset your password"
-					: discard
-						? "Sign in again"
-						: signup
-							? "Create your Folio account"
-							: "Sign in to Folio"}
-			</h1>
-			{discard ? (
+			<h1>{discard ? "Sign in again" : "Sign in to Folio"}</h1>
+			{discard && (
 				<p>
-					{reset
-						? "Send a reset link to your account email."
-						: "Your session ended. Sign in again to resume."}{" "}
-					Keep this tab open to preserve drafts.
+					Your session ended. Sign in again to resume. Keep this tab open to
+					preserve drafts.
 				</p>
-			) : reset ? (
-				<p>Enter your email to get a reset link.</p>
-			) : null}
+			)}
 			{!online && <p role="status">You’re offline. Reconnect to continue.</p>}
 			{error && <p role="alert">{error}</p>}
-			{message && <p role="status">{message}</p>}
-			<form className={styles.panel} onSubmit={submit} aria-busy={busy}>
-				<fieldset className={styles.fieldset} disabled={busy}>
-					<label className={styles.field}>
-						Email
-						<input
-							className={styles.control}
-							ref={focusTarget("email")}
-							name="email"
-							defaultValue={resumeEmail}
-							readOnly={!!discard}
-							type="email"
-							autoComplete="email"
-							required
-						/>
-					</label>
-					{!reset && (
-						<label className={styles.field}>
-							{signup ? "Password (at least 8 characters)" : "Password"}
-							<input
-								className={styles.control}
-								key={signup ? "new" : "existing"}
-								ref={focusTarget("password")}
-								name="password"
-								type="password"
-								autoComplete={signup ? "new-password" : "current-password"}
-								minLength={signup ? 8 : undefined}
-								required
-							/>
-						</label>
-					)}
-				</fieldset>
+			{googleEnabled ? (
 				<div className={styles.actions}>
 					<Button
-						ref={focusTarget("submit")}
 						fullWidth
-						type="submit"
-						disabled={!online}
-						loading={busy}
-						loadingText={
-							reset
-								? "Sending link…"
-								: signup
-									? "Creating account…"
-									: "Signing in…"
-						}
+						variant="outline"
+						startIcon={<GoogleMark />}
+						disabled={!online || pending}
+						loading={googleBusy}
+						loadingText={googleLoadingText}
+						onClick={() => {
+							if (discard) setConfirmGoogle(true);
+							else void signInWithGoogle();
+						}}
 					>
-						{reset ? "Send reset link" : signup ? "Create account" : "Sign in"}
+						Continue with Google
 					</Button>
-					{!signup && (
-						<Button
-							variant="ghost"
-							disabled={busy}
-							onClick={() => {
-								requestFocus(
-									discard ? (reset ? "password" : "submit") : "email",
-								);
-								setReset(!reset);
-								setError("");
-								setMessage("");
-							}}
-						>
-							{reset ? "Back to sign in" : "Forgot password?"}
-						</Button>
-					)}
-					{discard ? (
-						<Button
-							variant="secondary"
-							disabled={busy}
-							onClick={() => setConfirmDiscard(true)}
-						>
-							Discard drafts and sign out
-						</Button>
-					) : (
-						!reset && (
-							<Button
-								variant="secondary"
-								disabled={busy}
-								onClick={() => {
-									requestFocus("email");
-									setSignup(!signup);
-									setError("");
-									setMessage("");
-								}}
-							>
-								{signup ? "Already have an account? Sign in" : "Create account"}
-							</Button>
-						)
-					)}
 				</div>
-			</form>
+			) : (
+				<p role="alert">Google sign-in isn’t configured in this build.</p>
+			)}
+			{discard && (
+				<Button
+					variant="secondary"
+					disabled={pending}
+					onClick={() => setConfirmDiscard(true)}
+				>
+					Discard drafts and sign out
+				</Button>
+			)}
 			{confirmDiscard && discard && (
 				<ConfirmDialog
 					open
@@ -343,6 +228,27 @@ function SignIn({
 						void discard().catch(() =>
 							setError("Could not sign out. Reconnect and try again."),
 						);
+					}}
+				/>
+			)}
+			{confirmGoogle && discard && (
+				<ConfirmDialog
+					open
+					title="Continue with Google and discard drafts?"
+					description={
+						nativeGoogle
+							? "Signing in with Google can switch accounts and clear unsaved drafts in this tab from this device. Your saved books stay in your account."
+							: "Signing in with Google reloads this page, so unsaved drafts in this tab will be cleared from this device. Your saved books stay in your account."
+					}
+					confirmLabel="Discard drafts and continue"
+					loading={googleBusy}
+					loadingText={googleLoadingText}
+					onCancel={() => {
+						if (!googleBusy) setConfirmGoogle(false);
+					}}
+					onConfirm={() => {
+						setConfirmGoogle(false);
+						void signInWithGoogle();
 					}}
 				/>
 			)}

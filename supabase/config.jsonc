@@ -393,6 +393,18 @@
 				"skip_nonce_check": false,
 				// If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
 				"email_optional": false
+			},
+			// Keep disabled by default so local development works without Google credentials.
+			// To test Google login locally, set enabled to true and provide the web client ID;
+			// set SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET in the environment before `supabase start`.
+			"google": {
+				"enabled": false,
+				"client_id": "",
+				"secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET)",
+				"redirect_uri": "",
+				"url": "",
+				"skip_nonce_check": false,
+				"email_optional": false
 			}
 		},
 

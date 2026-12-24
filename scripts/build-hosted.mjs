@@ -8,6 +8,8 @@ export async function buildHosted(
 	native = false,
 	outDir = native ? "dist" : "dist-hosted",
 ) {
+	if (native && !config.googleClientId)
+		throw new Error("Hosted Android builds require GOOGLE_WEB_CLIENT_ID.");
 	await build({
 		mode: "hosted",
 		envDir: false,
@@ -20,6 +22,9 @@ export async function buildHosted(
 				config.key,
 			),
 			"import.meta.env.VITE_SITE_URL": JSON.stringify(config.site),
+			"import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID": JSON.stringify(
+				config.googleClientId ?? "",
+			),
 		},
 		build: {
 			outDir,
