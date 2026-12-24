@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { buildHosted } from "./build-hosted.mjs";
 import { deploymentSteps } from "./deploy-backend.mjs";
 import { hostedConfig } from "./hosted-config.mjs";
 import { verifyBackend } from "./verify-hosted.mjs";
@@ -25,6 +29,14 @@ test("accept a public Google web client ID for native sign-in", () => {
 	assert.equal(hostedConfig(env).googleClientId, "");
 	assert.throws(() =>
 		hostedConfig({ ...env, GOOGLE_WEB_CLIENT_ID: "google-client-secret" }),
+	);
+});
+test("hosted Android builds require a Google web client ID", async (t) => {
+	const outDir = await mkdtemp(join(tmpdir(), "folio-android-test-"));
+	t.after(() => rm(outDir, { recursive: true, force: true }));
+	await assert.rejects(
+		buildHosted(hostedConfig(env), true, outDir),
+		/require GOOGLE_WEB_CLIENT_ID/,
 	);
 });
 test("reject unsafe redirects, unexpected secrets and wrong key types", () => {

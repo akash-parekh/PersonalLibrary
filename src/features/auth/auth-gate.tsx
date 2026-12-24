@@ -201,6 +201,15 @@ function SignIn({
 			) : (
 				<p role="alert">Google sign-in isn’t configured in this build.</p>
 			)}
+			{discard && (
+				<Button
+					variant="secondary"
+					disabled={pending}
+					onClick={() => setConfirmDiscard(true)}
+				>
+					Discard drafts and sign out
+				</Button>
+			)}
 			{confirmDiscard && discard && (
 				<ConfirmDialog
 					open

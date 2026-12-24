@@ -53,6 +53,8 @@ async function signInWithMagicLink() {
 	assert(location, "Expected a local session redirect");
 	const fragment = new URL(location).hash;
 	assert(fragment.includes("access_token="), "Expected a local test session");
+	// Force a fresh auth client even when already on /settings.
+	await page.goto("about:blank");
 	await page.goto(origin + "/settings" + fragment);
 	await text("Account and privacy").waitFor();
 }
@@ -243,8 +245,19 @@ try {
 		page.off("request", countReload);
 		assert.equal(reloads, 0, "Rejected import triggered a success reload");
 		assert.equal(await text("Imported 1 record.").count(), 0);
+		const discard = "Discard drafts and sign out";
+		await click(discard);
+		await click("Cancel");
+		await text("Sign in again").waitFor();
+		await click(discard);
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: discard })
+			.click();
+		await text("Sign in to Folio").waitFor();
 		await page.reload();
-		await text("Account and privacy").waitFor();
+		await text("Sign in to Folio").waitFor();
+		await signInWithMagicLink();
 	}
 	await click("Sign out");
 	await text("Sign in to Folio").waitFor();
